@@ -12,6 +12,10 @@
 /* @kortix/ui component layer: dark variant, @theme keys, utilities, keyframes. */
 @import '@kortix/ui/theme.css';
 
+/* Manus 3단 셸 모바일 반응형: 767px 이하 드로어 + 바텀 시트. 셸 연결
+   방법과 필요한 data 속성은 파일 상단 주석을 본다. */
+@import '../features/manus-shell/responsive.css';
+
 /*
  * Neutral ramp — Framer design system (VoltAgent/awesome-design-md).
  * Hierarchy comes from surface lift (canvas -> surface-1 -> surface-2), never

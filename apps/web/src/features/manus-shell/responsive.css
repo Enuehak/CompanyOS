@@ -1,0 +1,189 @@
+/* Manus 3단 셸 모바일 반응형 (390px 아이폰 기준).
+ *
+ * 대상: `features/manus-shell/manus-three-column-shell.tsx`.
+ * 이 파일만으로 동작하는 규칙(1단 전환, 가로 스크롤 방지, 터치 대상,
+ * 키보드/세이프 에어리어)과, 셸 쪽 연결이 필요한 규칙(드로어/바텀 시트
+ * 열림 상태)이 함께 있다. 셸 파일은 이 파일에서 고치지 않는다.
+ *
+ * 연결 방법: `src/app/globals.css`에서 `@import
+ * '../features/manus-shell/responsive.css';` 로 불러온다. Tailwind v4는
+ * 유틸리티를 `@layer utilities`에 두므로, 이 파일의 레이어 없는 규칙이
+ * 셸의 `hidden` 유틸리티보다 우선한다 (`!important` 불필요).
+ *
+ * 셸 쪽에 필요한 최소 연결 (워커 7 몫, 이 파일만으로는 열림 불가):
+ *  1. 셸 루트 div에 `data-manus-shell` 속성을 단다.
+ *  2. 대화 목록 드로어 열림 시 루트에 `data-mobile-drawer="open"`,
+ *     작업 패널 시트 열림 시 `data-mobile-panel="open"`을 단다.
+ *  3. 모바일에서 보이는 열기 버튼 2개(대화 목록, 작업 패널)와, 열림 시
+ *     `<div className="manus-mobile-scrim" onClick={닫기} />`를 렌더링한다.
+ *     닫기는 버튼/스크림 onClick + Escape 키로 한다.
+ *  4. 왼쪽 aside는 `aria-label="대화 목록"`, 오른쪽 aside는
+ *     `aria-label="작업 패널"`을 이미 갖고 있어 이 파일이 그 속성으로 찾는다.
+ *
+ * 브레이크포인트 (Tailwind v4 기본값과 동일):
+ *  - 767px 이하: 모바일. 3단 -> 1단(채팅만), 왼쪽은 드로어, 오른쪽은 바텀 시트.
+ *  - 768~1279px: 태블릿. 왼쪽 목록은 그대로 보이고, 오른쪽만 오버레이 시트로.
+ *  - 1280px 이상: 데스크톱. 이 파일은 아무것도 바꾸지 않는다.
+ *
+ * 이미 있는 전제:
+ *  - 뷰포트(`[locale]/layout.tsx`): `width=device-width, initial-scale=1,
+ *    maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content`
+ *    — 키보드가 올라오면 뷰포트가 줄어들어 입력창이 키보드 위로 올라간다.
+ *  - 셸 자체가 768px 미만에서 왼쪽을 `hidden md:flex`, 1280px 미만에서
+ *    오른쪽을 `hidden xl:flex`로 숨기므로, 모바일 기본 상태는 이미 1단이다.
+ */
+
+@media (max-width: 767px) {
+  /* 셸 루트: 동적 뷰포트 높이(사파리 툴바 변동 대응) + 가로 스크롤 차단. */
+  [data-manus-shell] {
+    height: 100vh;
+    height: 100dvh;
+    overflow-x: clip;
+  }
+
+  /* 드로어/시트가 열리면 뒤쪽 페이지 스크롤을 잠근다. */
+  body:has([data-manus-shell][data-mobile-drawer='open']),
+  body:has([data-manus-shell][data-mobile-panel='open']) {
+    overflow: hidden;
+  }
+
+  /* 왼쪽: 대화 목록 -> 왼쪽 드로어. 기본은 화면 밖, 열림 속성에서 들어온다. */
+  [data-manus-shell] aside[aria-label='대화 목록'] {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: flex;
+    width: min(320px, 85vw);
+    transform: translateX(-102%);
+    transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 8px 0 24px rgb(0 0 0 / 0.25);
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    will-change: transform;
+  }
+
+  [data-manus-shell][data-mobile-drawer='open'] aside[aria-label='대화 목록'] {
+    transform: translateX(0);
+  }
+
+  /* 오른쪽: 작업 패널 -> 하단 시트. 기본은 화면 아래, 열림 속성에서 올라온다. */
+  [data-manus-shell] aside[aria-label='작업 패널'] {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: flex;
+    width: auto;
+    height: min(75dvh, 640px);
+    transform: translateY(102%);
+    transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.25);
+    padding-bottom: env(safe-area-inset-bottom);
+    will-change: transform;
+  }
+
+  [data-manus-shell][data-mobile-panel='open'] aside[aria-label='작업 패널'] {
+    transform: translateY(0);
+  }
+
+  /* 바텀 시트 상단 손잡이. */
+  [data-manus-shell] aside[aria-label='작업 패널']::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background: var(--border);
+  }
+
+  /* 드로어/시트 뒤 배경 스크림. 셸이 열림 상태에서만 렌더링한다. */
+  .manus-mobile-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(0 0 0 / 0.5);
+  }
+
+  /* 가운데 채팅: 너비를 확정하고, 하단 세이프 에어리어(홈 인디케이터)를 비운다. */
+  [data-manus-shell] > main {
+    width: 100%;
+    min-width: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* 가로 스크롤 방지: 긴 콘텐츠·미디어가 화면을 넓히지 못하게 한다. */
+  [data-manus-shell] img,
+  [data-manus-shell] video,
+  [data-manus-shell] pre,
+  [data-manus-shell] table {
+    max-width: 100%;
+  }
+
+  [data-manus-shell] pre {
+    overflow-x: auto;
+  }
+
+  /* 터치 대상 44px 이상: 셸 안의 버튼·링크·탭. */
+  [data-manus-shell] button,
+  [data-manus-shell] a,
+  [data-manus-shell] [role='tab'] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* iOS 입력 줌 방지: 16px 미만 입력은 포커스 시 자동 확대된다. */
+  [data-manus-shell] input,
+  [data-manus-shell] textarea,
+  [data-manus-shell] select {
+    font-size: 16px;
+  }
+
+  /* 움직임 줄이기 설정 시 드로어/시트 전환을 끈다. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-manus-shell] aside[aria-label='대화 목록'],
+    [data-manus-shell] aside[aria-label='작업 패널'] {
+      transition: none;
+    }
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  /* 태블릿: 왼쪽 목록은 그대로 두고, 오른쪽 작업 패널만 오른쪽 오버레이 시트로. */
+  [data-manus-shell] aside[aria-label='작업 패널'] {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: flex;
+    width: min(420px, 92vw);
+    transform: translateX(102%);
+    transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: -8px 0 24px rgb(0 0 0 / 0.25);
+    will-change: transform;
+  }
+
+  [data-manus-shell][data-mobile-panel='open'] aside[aria-label='작업 패널'] {
+    transform: translateX(0);
+  }
+
+  [data-manus-shell] aside[aria-label='작업 패널'] button,
+  [data-manus-shell] aside[aria-label='작업 패널'] a,
+  [data-manus-shell] aside[aria-label='작업 패널'] [role='tab'] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-manus-shell] aside[aria-label='작업 패널'] {
+      transition: none;
+    }
+  }
+}
