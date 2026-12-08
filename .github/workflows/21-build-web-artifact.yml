@@ -1,0 +1,54 @@
+# 21-build-web-artifact: production build of the web app on a 16GB runner,
+# then upload the .next output so the local VM (8GB, dev compile stuck)
+# can serve it with `next start` instead of compiling.
+#
+# The local dev server cannot finish compiling /workspaces/start
+# (Turbopack stalls: ~30s CPU in 15 min, RSS grows past 4GB, page never
+# responds). A 16GB ubuntu runner builds it instead; the .next output is
+# downloaded and served locally. The artifact is never deployed anywhere.
+#
+# Placeholder public env only (same set workflow 13 uses for its validation
+# build): `next build` prerenders /sitemap.xml, whose getEnv() path requires
+# SUPABASE_URL / SUPABASE_ANON_KEY / BACKEND_URL (src/lib/env-schema.ts).
+# NEXT_PUBLIC_* fallbacks satisfy the schema (src/lib/env-config.ts).
+
+name: 21-build-web-artifact
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+jobs:
+  build-web-artifact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:8008/v1
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_URL: http://localhost:3000
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: local-build-placeholder-anon-key
+      NEXT_PUBLIC_BILLING_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.11.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter Kortix-Computer-Frontend build
+      - name: Upload built .next output
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-next-build
+          path: |
+            apps/web/.next
+            !apps/web/.next/cache/**
+          retention-days: 1
