@@ -1141,18 +1141,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "DELETE",
-    "path": "/v1/workspaces/:workspaceId/iam/scim/tokens/:tokenId",
-    "typed": true,
-    "operation_id": "iam.scim_tokens.delete",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "Revoke a SCIM provisioning token",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "DELETE",
     "path": "/v1/workspaces/:workspaceId/iam/service-accounts/:saId",
@@ -1165,42 +1154,9 @@
       "workspaces"
     ]
   },
-  {
-    "method": "DELETE",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/mappings/:mappingId",
-    "typed": true,
-    "operation_id": "iam.sso.mappings.delete",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "Delete an SSO group mapping",
-    "tags": [
-      "workspaces"
-    ]
-  },
-  {
-    "method": "DELETE",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/provider",
-    "typed": true,
-    "operation_id": "iam.sso.provider.delete",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "Delete the SSO provider",
-    "tags": [
-      "workspaces"
-    ]
-  },
-  {
-    "method": "DELETE",
-    "path": "/v1/workspaces/:workspaceId/invites/:inviteId",
-    "typed": true,
-    "operation_id": "invites.cancel",
-    "action": "member.invite",
-    "exposure": "agent",
-    "summary": "Cancel a pending invite",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
+  
+  
   {
     "method": "DELETE",
     "path": "/v1/workspaces/:workspaceId/keys/:keyId",
@@ -1213,18 +1169,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "DELETE",
-    "path": "/v1/workspaces/:workspaceId/members/:userId",
-    "typed": true,
-    "operation_id": "members.remove",
-    "action": "member.remove",
-    "exposure": "agent",
-    "summary": "Remove a member",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "DELETE",
     "path": "/v1/workspaces/:workspaceId/memory/me/agent/:agent/pages/:name",
@@ -5747,18 +5692,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "GET",
-    "path": "/v1/workspaces/:workspaceId/iam/enterprise-demo",
-    "typed": true,
-    "operation_id": "iam.enterprise_demo.get",
-    "action": "account.read",
-    "exposure": "agent",
-    "summary": "Get the Enterprise demo and Enterprise state",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "GET",
     "path": "/v1/workspaces/:workspaceId/iam/groups",
@@ -5975,18 +5909,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "GET",
-    "path": "/v1/workspaces/:workspaceId/iam/scim/tokens",
-    "typed": true,
-    "operation_id": "iam.scim_tokens.list",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "List SCIM provisioning tokens",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "GET",
     "path": "/v1/workspaces/:workspaceId/iam/service-accounts",
@@ -6035,42 +5958,9 @@
       "workspaces"
     ]
   },
-  {
-    "method": "GET",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/mappings",
-    "typed": true,
-    "operation_id": "iam.sso.mappings.list",
-    "action": "account.read",
-    "exposure": "agent",
-    "summary": "List SSO group mappings",
-    "tags": [
-      "workspaces"
-    ]
-  },
-  {
-    "method": "GET",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/provider",
-    "typed": true,
-    "operation_id": "iam.sso.provider.get",
-    "action": "account.read",
-    "exposure": "agent",
-    "summary": "Get the workspace SSO provider",
-    "tags": [
-      "workspaces"
-    ]
-  },
-  {
-    "method": "GET",
-    "path": "/v1/workspaces/:workspaceId/invites",
-    "typed": true,
-    "operation_id": "invites.list",
-    "action": "member.invite",
-    "exposure": "agent",
-    "summary": "List pending invitations",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
+  
+  
   {
     "method": "GET",
     "path": "/v1/workspaces/:workspaceId/jwks.json",
@@ -6131,18 +6021,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "GET",
-    "path": "/v1/workspaces/:workspaceId/members",
-    "typed": true,
-    "operation_id": "members.list",
-    "action": "member.read",
-    "exposure": "agent",
-    "summary": "List workspace members",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "GET",
     "path": "/v1/workspaces/:workspaceId/memory/layers/:layerKey",
@@ -7813,18 +7692,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "PATCH",
-    "path": "/v1/workspaces/:workspaceId/members/:userId",
-    "typed": true,
-    "operation_id": "members.update",
-    "action": "member.super_admin.grant",
-    "exposure": "agent",
-    "summary": "Change a member's role",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "PATCH",
     "path": "/v1/workspaces/:workspaceId/memory/pages/:pageId",
@@ -12059,18 +11927,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "POST",
-    "path": "/v1/workspaces/:workspaceId/iam/scim/tokens",
-    "typed": true,
-    "operation_id": "iam.scim_tokens.create",
-    "action": "token.create",
-    "exposure": "human",
-    "summary": "Mint a SCIM provisioning token",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "POST",
     "path": "/v1/workspaces/:workspaceId/iam/service-accounts",
@@ -12107,54 +11964,10 @@
       "workspaces"
     ]
   },
-  {
-    "method": "POST",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/mappings",
-    "typed": true,
-    "operation_id": "iam.sso.mappings.create",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "Create an SSO group mapping",
-    "tags": [
-      "workspaces"
-    ]
-  },
-  {
-    "method": "POST",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/provider/from-metadata",
-    "typed": true,
-    "operation_id": "iam.sso.provider.set_from_metadata",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "Register a SAML provider from IdP metadata (self-serve)",
-    "tags": [
-      "workspaces"
-    ]
-  },
-  {
-    "method": "POST",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/provider/verify-domain",
-    "typed": true,
-    "operation_id": "iam.sso.provider.verify_domain",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "Verify the SSO provider's primary domain via DNS",
-    "tags": [
-      "workspaces"
-    ]
-  },
-  {
-    "method": "POST",
-    "path": "/v1/workspaces/:workspaceId/invites/:inviteId/resend",
-    "typed": true,
-    "operation_id": "invites.resend",
-    "action": "member.invite",
-    "exposure": "agent",
-    "summary": "Resend an invite email and refresh its expiry",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
+  
+  
+  
   {
     "method": "POST",
     "path": "/v1/workspaces/:workspaceId/keys",
@@ -12167,18 +11980,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "POST",
-    "path": "/v1/workspaces/:workspaceId/leave",
-    "typed": true,
-    "operation_id": "workspaces.leave",
-    "action": "none",
-    "exposure": "human",
-    "summary": "Leave a workspace",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "POST",
     "path": "/v1/workspaces/:workspaceId/manifest/validate",
@@ -12201,18 +12003,7 @@
     "summary": null,
     "tags": []
   },
-  {
-    "method": "POST",
-    "path": "/v1/workspaces/:workspaceId/members",
-    "typed": true,
-    "operation_id": "members.invite",
-    "action": "member.update",
-    "exposure": "agent",
-    "summary": "Invite a user by email (added immediately or pending invite)",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "POST",
     "path": "/v1/workspaces/:workspaceId/memory/layers/:layerKey/notes",
@@ -14019,18 +13810,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "PUT",
-    "path": "/v1/workspaces/:workspaceId/iam/enterprise-demo",
-    "typed": true,
-    "operation_id": "iam.enterprise_demo.set",
-    "action": "billing.write",
-    "exposure": "human",
-    "summary": "Turn the Enterprise demo on or off (owners and admins)",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "PUT",
     "path": "/v1/workspaces/:workspaceId/iam/roles/:roleId/permissions",
@@ -14043,18 +13823,7 @@
       "workspaces"
     ]
   },
-  {
-    "method": "PUT",
-    "path": "/v1/workspaces/:workspaceId/iam/sso/provider",
-    "typed": true,
-    "operation_id": "iam.sso.provider.set",
-    "action": "account.write",
-    "exposure": "agent",
-    "summary": "Create or update the SSO provider",
-    "tags": [
-      "workspaces"
-    ]
-  },
+  
   {
     "method": "PUT",
     "path": "/v1/workspaces/:workspaceId/memory/me/agent/:agent/pages/:name",

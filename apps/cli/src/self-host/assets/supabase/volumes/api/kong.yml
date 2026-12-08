@@ -45,9 +45,10 @@ basicauth_credentials:
 # key-auth/basic-auth (pre-function outranks them), so it covers every
 # route below, including the ones with no other auth. The GoTrue health
 # probe (/auth/v1/health) is exempt so monitors keep working.
-# Provider-signed webhooks (/v1/webhooks/*) are exempt: the providers
-# cannot present the token, and the handlers verify signatures internally
-# (same rule as the API-side gate in apps/api/src/middleware/access-token.ts).
+# Provider-signed webhooks (/v1/webhooks/* and /v1/billing/webhooks/*) are
+# exempt: the providers cannot present the token, and the handlers verify
+# signatures internally (same rule as the API-side gate in
+# apps/api/src/middleware/access-token.ts).
 # Note: kong-entrypoint.sh substitutes `$NAME` patterns in this file, so
 # this Lua block must not contain a `$` followed by a name.
 plugins:
@@ -64,6 +65,9 @@ plugins:
           end
           local path = kong.request.get_path()
           if path == "/v1/webhooks" or path:sub(1, 13) == "/v1/webhooks/" then
+            return
+          end
+          if path == "/v1/billing/webhooks" or path:sub(1, 21) == "/v1/billing/webhooks/" then
             return
           end
           local presented = nil

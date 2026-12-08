@@ -51,6 +51,11 @@ export function storage(): ReturnType<SupabaseClient['storage']['from']> {
   storageClient ??= createClient(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
+      // Same Kong gate cookie as getSupabase() in shared/supabase.ts: when
+      // ACCESS_TOKEN is set, Storage calls through Kong need it too.
+      ...(config.ACCESS_TOKEN
+        ? { headers: { Cookie: `access_token=${config.ACCESS_TOKEN}` } }
+        : {}),
       fetch: Object.assign(
         (input: RequestInfo | URL, init?: RequestInit) =>
           fetch(input, {

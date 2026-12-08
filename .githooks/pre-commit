@@ -95,7 +95,7 @@ sh "$(cd "$(dirname "$0")/.." && pwd)/scripts/refresh-staged-web-artifacts.sh"
 
 # docs/ is a kept tree in this fork (deployment and environment docs live
 # there), so new docs/ files commit freely. tests/unit/no-docs-tree.test.ts
-# allows it too. pre-push still enforces the upstream no-docs/ rule.
+# allows it too, and pre-push allows docs/ as well.
 
 # Translation catalogs keep their key order (apps/web/scripts/i18n-catalogs.mjs).
 # A conflict resolution that rebuilt them reordered every catalog twice

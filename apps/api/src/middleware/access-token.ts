@@ -6,8 +6,9 @@
  * <token>` or the `access_token` cookie equals it, compared in constant
  * time. Anything else gets 401. The gate runs before any auth middleware,
  * so it also covers routes whose own auth is the owner principal.
- * Exception: `/v1/webhooks/*` bypasses the gate entirely, because external
- * signed webhooks verify their own signature and never carry the token.
+ * Exception: `/v1/webhooks/*` and `/v1/billing/webhooks/*` bypass the gate
+ * entirely, because external signed webhooks verify their own signature and
+ * never carry the token.
  */
 
 import { timingSafeEqual } from 'node:crypto';
@@ -25,8 +26,8 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 export async function accessTokenGate(c: Context, next: Next) {
   // External signed webhooks verify their own signature, so they never
-  // carry the access token. Bypass the gate for the webhook prefix only.
-  if (c.req.path.startsWith('/v1/webhooks/')) return next();
+  // carry the access token. Bypass the gate for the webhook prefixes only.
+  if (c.req.path.startsWith('/v1/webhooks/') || c.req.path.startsWith('/v1/billing/webhooks/')) return next();
   const expected = config.ACCESS_TOKEN;
   if (!expected) return next();
   const presented =

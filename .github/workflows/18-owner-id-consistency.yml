@@ -2,6 +2,8 @@ name: 18 Owner ID consistency
 
 # Personal/no-auth owner ID 일관성 검사 (grep 기반).
 # - 구 owner ID 00000000-0000-0000-0000-000000000002 : 0건이어야 한다
+#   (단, 테스트 픽스처용 합성 ID 4개 파일은 제외: 순서 단언·RLS 픽스처·
+#   노이즈 테스트용 가짜 ID로 owner와 무관하다)
 # - 고정 owner ID 00000000-0000-0000-0000-000000000001 : 존재해야 한다
 # - supabaseAuth 잔재 : 0건이어야 한다
 # - .auth.getUser( 잔재 : 0건이어야 한다
@@ -30,7 +32,8 @@ jobs:
           # .github 제외: 이 워크플로 파일 자체가 패턴 문자열을 포함한다.
           GREP_OPTS="--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.github --exclude-dir=dist --exclude-dir=build --exclude-dir=.next"
           echo "--- old owner ID (000...002) must be 0 ---"
-          if grep -r $GREP_OPTS -F "00000000-0000-0000-0000-000000000002" .; then
+          # Test-fixture synthetic IDs are not owner IDs: exclude them.
+          if grep -r $GREP_OPTS --exclude=inbox-order.test.ts --exclude=thread-select-initplan.integration.test.ts --exclude=browser-error-noise.test.mts --exclude=golden-verdicts.json -F "00000000-0000-0000-0000-000000000002" .; then
             echo "::error::Old owner ID 00000000-0000-0000-0000-000000000002 still present"
             exit 1
           fi

@@ -818,8 +818,9 @@ async function selfHostUpdate(flags: GlobalFlags): Promise<number> {
   // `--no-recreate` is the key: it never touches an existing
   // kortix-api/llm-gateway/frontend container even though writeCompose() just
   // changed its image tag. The zero-downtime rollout below is what actually
-  // rolls those forward.
-  const base = compose(flags.instance, ['up', '-d', '--no-recreate']);
+  // rolls those forward. `--profile updater` keeps the nightly scheduler
+  // service present after the update, same as on `self-host start`.
+  const base = compose(flags.instance, ['--profile', 'updater', 'up', '-d', '--no-recreate']);
   if (base !== 0) return base;
 
   const rollout = compose(flags.instance, ['run', '--rm', '--no-deps', 'kortix-updater', 'once']);
