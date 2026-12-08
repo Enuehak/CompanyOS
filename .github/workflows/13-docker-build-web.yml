@@ -12,6 +12,13 @@ name: 13-docker-build-web
 # built on the host first (pnpm --filter Kortix-Computer-Frontend run build).
 # The production Supabase release guard in that build script is skipped
 # outside Vercel production, so no real Supabase env is needed here.
+# But the build DOES need placeholder public env: `next build` generates
+# /sitemap.xml at build time, and src/app/sitemap.ts calls
+# showsMarketingLink() -> getEnv() -> RuntimeEnvSchema.parse(), which throws
+# unless SUPABASE_URL, SUPABASE_ANON_KEY and BACKEND_URL are set
+# (src/lib/env-schema.ts, all three required, no defaults). The same
+# placeholders the deploy-dev frontend build uses (deploy-dev.yml) satisfy
+# the schema; they are baked only into this validation image, never deployed.
 
 on:
   push:
@@ -49,6 +56,18 @@ jobs:
 
       - name: Build web frontend (Next.js standalone)
         run: pnpm --filter Kortix-Computer-Frontend run build
+        env:
+          # Placeholders only: the build prerenders /sitemap.xml, whose
+          # showsMarketingLink() -> getEnv() path requires all three public
+          # runtime vars (see header comment). Same values as the deploy-dev
+          # frontend build; the image is built for validation, never deployed.
+          NODE_OPTIONS: --max-old-space-size=6144
+          NEXT_PUBLIC_BACKEND_URL: http://localhost:8008/v1
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_URL: http://localhost:3000
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: local-build-placeholder-anon-key
+          NEXT_PUBLIC_BILLING_ENABLED: "false"
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
