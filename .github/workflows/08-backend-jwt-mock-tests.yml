@@ -58,7 +58,11 @@ jobs:
           set -euo pipefail
           # Hermetic baseline, same as apps/api/scripts/test.sh.
           . ../../scripts/hermetic-test-env.sh
-          bun test --isolate \
+          # --env-file is required, not optional: without it bun auto-loads
+          # apps/api/.env (dotenvx ciphertext), and config.ts validateEnv()
+          # runs at import time and process.exit(1)s on SUPABASE_URL
+          # failing its ^https?:// check before any test executes.
+          bun test --isolate --env-file=scripts/test.env \
             src/__tests__/unit-auth-unavailable.test.ts \
             src/__tests__/unit-combined-auth-sa.test.ts \
             src/__tests__/unit-oauth-access-token-auth.test.ts \
