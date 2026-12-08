@@ -33,6 +33,64 @@ basicauth_credentials:
     password: '$DASHBOARD_PASSWORD'
 
 ###
+### Global plugins
+###
+# Optional ACCESS_TOKEN gate (single-user fork). The Kong container reads
+# ACCESS_TOKEN from its environment (docker-compose.yml). The check runs in
+# Lua at request time, so the static declarative config needs no template:
+# ACCESS_TOKEN unset or empty means local-only mode and every request
+# passes. ACCESS_TOKEN set means a request passes only when
+# `Authorization: Bearer <token>` or the `access_token` cookie equals it
+# (constant-time compare). Anything else gets 401. The gate runs before
+# key-auth/basic-auth (pre-function outranks them), so it covers every
+# route below, including the ones with no other auth. The GoTrue health
+# probe (/auth/v1/health) is exempt so monitors keep working.
+# Note: kong-entrypoint.sh substitutes `$NAME` patterns in this file, so
+# this Lua block must not contain a `$` followed by a name.
+plugins:
+  - name: pre-function
+    config:
+      access:
+        - |
+          local expected = os.getenv("ACCESS_TOKEN")
+          if expected == nil or expected == "" then
+            return
+          end
+          if kong.request.get_path() == "/auth/v1/health" then
+            return
+          end
+          local presented = nil
+          local auth = kong.request.get_header("authorization")
+          if auth ~= nil then
+            presented = auth:match("^Bearer%s+(%S+)%s*$")
+          end
+          if presented == nil then
+            local cookie = kong.request.get_header("cookie")
+            if cookie ~= nil then
+              for pair in cookie:gmatch("[^;]+") do
+                local name, value = pair:match("^%s*([^=%s]+)%s*=%s*([^%s;]+)%s*$")
+                if name == "access_token" and value ~= nil then
+                  presented = value
+                  break
+                end
+              end
+            end
+          end
+          local ok = false
+          if presented ~= nil and #presented == #expected then
+            local diff = 0
+            for i = 1, #expected do
+              if presented:byte(i) ~= expected:byte(i) then
+                diff = diff + 1
+              end
+            end
+            ok = diff == 0
+          end
+          if not ok then
+            return kong.response.exit(401, { error = "unauthorized", error_description = "Invalid or missing access token" })
+          end
+
+###
 ### API Routes
 ###
 services:

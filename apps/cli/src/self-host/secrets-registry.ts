@@ -184,6 +184,14 @@ export const SECRET_DEFS: SecretDef[] = [
   { key: 'CLOUDFLARE_TUNNEL_HOSTNAME', category: 'reachability', kind: 'operator', required: false },
 
   // Internal tokens
+  // ACCESS_TOKEN is the fork's single-user gate token: the API middleware
+  // (apps/api/src/middleware/access-token.ts) and the Kong global
+  // pre-function plugin (kong.yml) both accept `Authorization: Bearer
+  // <token>` or the `access_token` cookie. Operator-supplied, optional:
+  // empty means local-only mode with no check on either side. No
+  // `rotatable`: `env rotate` only regenerates CLI-generated keys, so an
+  // operator changes this one deliberately with `env set ACCESS_TOKEN=...`.
+  { key: 'ACCESS_TOKEN', category: 'internal_tokens', kind: 'operator', required: false },
   { key: 'GATEWAY_INTERNAL_TOKEN', category: 'internal_tokens', kind: 'generated', required: true, rotatable: true },
   { key: 'INTERNAL_SERVICE_KEY', category: 'internal_tokens', kind: 'generated', required: true, rotatable: true },
   { key: 'API_KEY_SECRET', category: 'internal_tokens', kind: 'generated', required: true, rotatable: false },
@@ -330,6 +338,11 @@ export const KEY_SERVICE_MAP: Record<string, readonly string[]> = {
   POSTMAN_API_KEY: ['kortix-api'],
   KORTIX_OAUTH_CLIENTS: ['kortix-api'],
   KORTIX_OAUTH_CALLBACK_ORIGIN: ['kortix-api'],
+
+  // Single-user gate token: Kong (global pre-function plugin) and the API
+  // middleware both read it. kortix-api also loads it via env_file, so the
+  // explicit entry here is what makes `env set`/`env rotate` restart Kong.
+  ACCESS_TOKEN: ['supabase-kong', 'kortix-api'],
 
   // Reachability
   CLOUDFLARE_TUNNEL_TOKEN: ['cloudflared'],

@@ -188,6 +188,31 @@ Set `KORTIX_FRONTEND_MEMORY_LIMIT=1024m` through `self-host env set` to raise
 only the frontend container's memory limit. The default is `512m` per replica.
 The setting persists through later updates.
 
+#### Optional public-access gate (`ACCESS_TOKEN`)
+
+Single-user fork only. One shared token guards the public surface on both
+sides: the API middleware (`apps/api/src/middleware/access-token.ts`) and the
+Kong gateway in front of Supabase (global `pre-function` plugin in
+`apps/cli/src/self-host/assets/supabase/volumes/api/kong.yml`).
+
+- Set it with `kortix self-host env set ACCESS_TOKEN=<token>` (or leave it
+  unset). The value is stored in the instance `.env` like any other secret;
+  never commit or print it.
+- Empty or unset: local-only mode, no check anywhere.
+- Set: every request to a Kong route needs `Authorization: Bearer <token>` or
+  an `access_token` cookie with the same value, or Kong answers `401`. The
+  GoTrue health probe (`/auth/v1/health`) is exempt. The existing
+  Supabase key-auth/basic-auth checks still apply on top.
+- Changing it restarts only `supabase-kong` and `kortix-api`
+  (`secrets-registry.ts`, `KEY_SERVICE_MAP`). Change it deliberately with
+  `env set ACCESS_TOKEN=<new-token>` (`env rotate` only regenerates
+  CLI-generated keys).
+- Server-side callers must present it too: kortix-api reaches Supabase
+  through Kong, so its Supabase requests need the `access_token` cookie
+  alongside the normal Supabase credentials, or they get `401` once the
+  gate is on. That wiring is follow-up work outside this change; browser
+  clients send the same cookie.
+
 ### Enterprise AWS EC2
 
 ```sh
