@@ -1,7 +1,7 @@
 {
   "generatedAt": "static",
-  "count": 2036,
-  "aliases": 810,
+  "count": 2042,
+  "aliases": 813,
   "routes": [
     {
       "method": "GET",
@@ -5568,6 +5568,11 @@
       "aliasOf": "/v1/workspaces/github/installations/linkable"
     },
     {
+      "method": "POST",
+      "path": "/v1/projects/github/pull-requests",
+      "aliasOf": "/v1/workspaces/github/pull-requests"
+    },
+    {
       "method": "GET",
       "path": "/v1/projects/github/repositories",
       "aliasOf": "/v1/workspaces/github/repositories"
@@ -5576,6 +5581,16 @@
       "method": "GET",
       "path": "/v1/projects/github/repository-branches",
       "aliasOf": "/v1/workspaces/github/repository-branches"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects/github/repository-branches",
+      "aliasOf": "/v1/workspaces/github/repository-branches"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects/github/repository-commits",
+      "aliasOf": "/v1/workspaces/github/repository-commits"
     },
     {
       "method": "POST",
@@ -8938,12 +8953,24 @@
       "path": "/v1/workspaces/github/installations/linkable"
     },
     {
+      "method": "POST",
+      "path": "/v1/workspaces/github/pull-requests"
+    },
+    {
       "method": "GET",
       "path": "/v1/workspaces/github/repositories"
     },
     {
       "method": "GET",
       "path": "/v1/workspaces/github/repository-branches"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workspaces/github/repository-branches"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workspaces/github/repository-commits"
     },
     {
       "method": "POST",

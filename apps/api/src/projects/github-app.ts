@@ -77,13 +77,8 @@ const permissionDriftLogged = new Set<string>();
  *
  * - `administration: write` — `createRepo` under a connected organization.
  * - `contents: write` — commits and pushes.
- *
- * `pull_requests` is NOT here: only one API route calls a pulls endpoint
- * (`POST /workspaces/github/pull-requests`, `createPullRequest`), and no
- * GitHub token reaches a sandbox (git goes through the Kortix git proxy).
- * The manifest still requests it (`GITHUB_APP_MANIFEST_PERMISSIONS`) so the
- * pulls route works without re-consent, but its absence breaks nothing and
- * must not alarm.
+ * - `pull_requests: write` — `POST /workspaces/github/pull-requests`
+ *   (`createPullRequest`) opens a pull request with the installation token.
  * - `members: read` — the account-linking identity proof
  *   (`verifyGitHubInstallationAdmin`, `listLinkableGitHubAppInstallations`).
  *   GitHub answers 403 on both membership reads without it.
@@ -91,6 +86,7 @@ const permissionDriftLogged = new Set<string>();
 export const REQUIRED_GITHUB_APP_PERMISSIONS = {
   administration: 'write',
   contents: 'write',
+  pull_requests: 'write',
   metadata: 'read',
   members: 'read',
 } as const satisfies Record<string, 'read' | 'write'>;

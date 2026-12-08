@@ -2,9 +2,15 @@ import { beforeEach, expect, mock, test } from 'bun:test';
 
 import { configureKortix } from '../../http/config';
 import {
+  type CommitGitHubFilesResponse,
+  type CreateGitHubBranchResponse,
+  type CreateGitHubPullRequestResponse,
   type GitHubRepositoriesResponse,
   type GitHubRepositoryBranchesResponse,
   type LinkableGitHubInstallationsResponse,
+  commitGitHubFiles,
+  createGitHubBranch,
+  createGitHubPullRequest,
   linkGitHubInstallation,
   linkRepository,
   replaceWorkspaceRepository,
@@ -284,6 +290,145 @@ test('passes bounded repository search options through the typed GitHub surface'
     'http://test.local/v1/workspaces/github/repositories?' +
       'account_id=account+1&installation_id=84&search=customer+portal&limit=25',
   ]);
+});
+
+test('creates a branch through the typed GitHub surface', async () => {
+  let url = '';
+  let method = '';
+  let body: unknown;
+  globalThis.fetch = mock(async (input: string | URL | Request, init?: RequestInit) => {
+    url = String(input instanceof Request ? input.url : input);
+    method = init?.method ?? '';
+    body = JSON.parse(String(init?.body));
+    return Response.json({
+      account_id: 'account 1',
+      installation_id: '84',
+      owner_login: 'acme',
+      repo_full_name: 'acme/portal',
+      branch: 'feature/portal-v2',
+      from_branch: 'trunk',
+      sha: '0123456789abcdef0123456789abcdef01234567',
+    } satisfies CreateGitHubBranchResponse);
+  }) as unknown as typeof fetch;
+
+  const result = await createGitHubBranch({
+    account_id: 'account 1',
+    installation_id: '84',
+    repo_full_name: 'acme/portal',
+    branch: 'feature/portal-v2',
+    from_branch: 'trunk',
+  });
+
+  expect(url).toEndWith('/workspaces/github/repository-branches');
+  expect(method).toBe('POST');
+  expect(body).toEqual({
+    account_id: 'account 1',
+    installation_id: '84',
+    repo_full_name: 'acme/portal',
+    branch: 'feature/portal-v2',
+    from_branch: 'trunk',
+  });
+  expect(result.branch).toBe('feature/portal-v2');
+  expect(result.from_branch).toBe('trunk');
+  expect(result.sha).toBe('0123456789abcdef0123456789abcdef01234567');
+});
+
+test('commits files as one commit through the typed GitHub surface', async () => {
+  let url = '';
+  let method = '';
+  let body: unknown;
+  globalThis.fetch = mock(async (input: string | URL | Request, init?: RequestInit) => {
+    url = String(input instanceof Request ? input.url : input);
+    method = init?.method ?? '';
+    body = JSON.parse(String(init?.body));
+    return Response.json({
+      account_id: 'account 1',
+      installation_id: '84',
+      owner_login: 'acme',
+      repo_full_name: 'acme/portal',
+      branch: 'feature/portal-v2',
+      files_committed: 2,
+      message: 'Add portal page',
+    } satisfies CommitGitHubFilesResponse);
+  }) as unknown as typeof fetch;
+
+  const result = await commitGitHubFiles({
+    account_id: 'account 1',
+    installation_id: '84',
+    repo_full_name: 'acme/portal',
+    branch: 'feature/portal-v2',
+    message: 'Add portal page',
+    files: [
+      { path: 'src/index.ts', content: 'export {};\n' },
+      { path: 'README.md', content: '# Portal\n' },
+    ],
+  });
+
+  expect(url).toEndWith('/workspaces/github/repository-commits');
+  expect(method).toBe('POST');
+  expect(body).toEqual({
+    account_id: 'account 1',
+    installation_id: '84',
+    repo_full_name: 'acme/portal',
+    branch: 'feature/portal-v2',
+    message: 'Add portal page',
+    files: [
+      { path: 'src/index.ts', content: 'export {};\n' },
+      { path: 'README.md', content: '# Portal\n' },
+    ],
+  });
+  expect(result.files_committed).toBe(2);
+  expect(result.message).toBe('Add portal page');
+});
+
+test('opens a pull request through the typed GitHub surface', async () => {
+  let url = '';
+  let method = '';
+  let body: unknown;
+  globalThis.fetch = mock(async (input: string | URL | Request, init?: RequestInit) => {
+    url = String(input instanceof Request ? input.url : input);
+    method = init?.method ?? '';
+    body = JSON.parse(String(init?.body));
+    return Response.json({
+      account_id: 'account 1',
+      installation_id: '84',
+      owner_login: 'acme',
+      repo_full_name: 'acme/portal',
+      number: 42,
+      html_url: 'https://github.com/acme/portal/pull/42',
+      title: 'Portal v2',
+      head: 'feature/portal-v2',
+      base: 'trunk',
+      state: 'open',
+    } satisfies CreateGitHubPullRequestResponse);
+  }) as unknown as typeof fetch;
+
+  const result = await createGitHubPullRequest({
+    account_id: 'account 1',
+    installation_id: '84',
+    repo_full_name: 'acme/portal',
+    title: 'Portal v2',
+    head: 'feature/portal-v2',
+    base: 'trunk',
+    body: 'Ships the new portal page.',
+    draft: false,
+  });
+
+  expect(url).toEndWith('/workspaces/github/pull-requests');
+  expect(method).toBe('POST');
+  expect(body).toEqual({
+    account_id: 'account 1',
+    installation_id: '84',
+    repo_full_name: 'acme/portal',
+    title: 'Portal v2',
+    head: 'feature/portal-v2',
+    base: 'trunk',
+    body: 'Ships the new portal page.',
+    draft: false,
+  });
+  expect(result.number).toBe(42);
+  expect(result.html_url).toBe('https://github.com/acme/portal/pull/42');
+  expect(result.state).toBe('open');
 });
 
 test('imports through the instance git backend with source: managed, never a fake installation id', async () => {
