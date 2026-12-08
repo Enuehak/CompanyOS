@@ -5,8 +5,6 @@ import dynamic from 'next/dynamic';
 
 import { useTranslations } from '@/i18n/use-translations';
 
-import { GitHubPanel } from '@/features/github/github-panel';
-import { ManusThreeColumnShell } from '@/features/manus-shell/manus-three-column-shell';
 import { ArrowCounterClockwiseIcon as RotateCcw } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -174,20 +172,6 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 export default function ProjectSessionPage() {
   const { id: projectId, sessionId } = useParams<{ id: string; sessionId: string }>();
   const tSessionPage = useTranslations('sessionPage');
-  // GitHub 패널이 쓸 accountId: 이 프로젝트를 소유한 계정. 아래 뷰의
-  // 프로젝트 조회와 같은 쿼리 키라 캐시를 공유하고 추가 요청이 나가지 않는다.
-  // 로딩 중에는 아직 모르므로 패널을 넘기지 않는다 — 셸은 그때 GitHub 탭을
-  // 그리지 않는다.
-  const { data: projectRow } = useQuery({
-    queryKey: qk.project.summary(projectId ?? ''),
-    queryFn: () => {
-      if (!projectId) throw new Error('Missing project id');
-      return getProject(projectId);
-    },
-    enabled: !!projectId,
-    ...contract('config'),
-  });
-  const projectAccountId = projectRow?.account_id ?? undefined;
   if (!projectId || !sessionId) return null;
   return (
     <MissingSessionBoundary
@@ -210,15 +194,7 @@ export default function ProjectSessionPage() {
         />
       }
     >
-      <ManusThreeColumnShell
-        projectId={projectId}
-        sessionId={sessionId}
-        githubPanel={
-          projectAccountId ? <GitHubPanel accountId={projectAccountId} /> : undefined
-        }
-      >
-        <ProjectSessionView projectId={projectId} sessionId={sessionId} />
-      </ManusThreeColumnShell>
+      <ProjectSessionView projectId={projectId} sessionId={sessionId} />
     </MissingSessionBoundary>
   );
 }

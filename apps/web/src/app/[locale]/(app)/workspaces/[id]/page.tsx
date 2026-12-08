@@ -3,7 +3,6 @@
 import { ProjectHome } from '@kortix/ui/workspace';
 import { isNewSessionRequested, uiRoutes } from '@kortix/ui';
 import { useProjectSendGate } from '@/hooks/projects/use-project-send-gate';
-import { ManusThreeColumnShell } from '@/features/manus-shell/manus-three-column-shell';
 import { useComposerPrefillStore } from '@kortix/ui/internal/stores/composer-prefill-store';
 import { useFeatureFlag } from '@kortix/sdk/react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -66,9 +65,5 @@ export default function ProjectIndexPage() {
   // flash and consume the `?q=` prefill before the redirect. Accepted cost:
   // one blank frame for a flag-off project on a cold detail load.
   if (landing.kind !== 'home') return null;
-  return (
-    <ManusThreeColumnShell projectId={projectId}>
-      <ProjectHome projectId={projectId} beforeSend={beforeSend} onboarding />
-    </ManusThreeColumnShell>
-  );
+  return <ProjectHome projectId={projectId} beforeSend={beforeSend} onboarding />;
 }

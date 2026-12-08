@@ -4,7 +4,6 @@ import { useParams } from 'next/navigation';
 
 import { useTranslations } from '@/i18n/use-translations';
 
-import { ManusThreeColumnShell } from '@/features/manus-shell/manus-three-column-shell';
 import { SpaceFileView } from '@/features/drives/space-file-view';
 import { SpaceFolderView } from '@/features/drives/space-folder-view';
 import { useProjectSendGate } from '@/hooks/projects/use-project-send-gate';
@@ -29,15 +28,13 @@ export default function OneChatPage() {
     return <FeatureGateScreen featureKey="channels" featureName={tFlag('name')} description={tI18nComplete.raw('textfe0dab79db43')} />;
   }
   return (
-    <ManusThreeColumnShell projectId={id}>
-      <SpaceView
-        projectId={id}
-        target={{ kind: 'dm', agentName: MY_KORTIX_AGENT_NAME }}
-        beforeSend={beforeSend}
-        renderFolder={(folder) => <SpaceFolderView projectId={id} {...folder} />}
-        renderFile={(file) => <SpaceFileView projectId={id} {...file} />}
-        chat
-      />
-    </ManusThreeColumnShell>
+    <SpaceView
+      projectId={id}
+      target={{ kind: 'dm', agentName: MY_KORTIX_AGENT_NAME }}
+      beforeSend={beforeSend}
+      renderFolder={(folder) => <SpaceFolderView projectId={id} {...folder} />}
+      renderFile={(file) => <SpaceFileView projectId={id} {...file} />}
+      chat
+    />
   );
 }
