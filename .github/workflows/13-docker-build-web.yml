@@ -3,6 +3,10 @@ name: 13-docker-build-web
 # Builds the web image (apps/web/Dockerfile) with Buildx.
 # Slice 13 of the phase2 workflow set (personal/no-auth fork).
 # No push: the image is built for validation only.
+# Runs on ubuntu-latest: the host build step runs a bash-only build script
+# (inline NODE_OPTIONS assignment), which pnpm executes under cmd.exe on
+# Windows and fails before the build starts; the Linux image also needs a
+# Linux runner with a Docker daemon for Buildx.
 # The web Dockerfile is runner-only: it COPYs the pre-built Next.js
 # standalone output (apps/web/.next/standalone), so the frontend must be
 # built on the host first (pnpm --filter Kortix-Computer-Frontend run build).
@@ -22,7 +26,10 @@ permissions:
 jobs:
   docker-build-web:
     name: docker-build-web
-    runs-on: windows-latest
+    # Linux image (node:22-slim): Buildx needs a Linux runner.
+    # The Windows runner has no running Docker daemon, so Setup Docker
+    # Buildx fails there before the build step starts.
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
