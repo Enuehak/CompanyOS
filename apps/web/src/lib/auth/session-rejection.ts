@@ -1,7 +1,7 @@
 import { isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js';
 
 /**
- * Whether an error from `supabase.auth.getUser()` is the auth server's verdict
+ * Whether an error from the Supabase user lookup is the auth server's verdict
  * that the session is dead — as opposed to the round trip failing.
  *
  * Definitive (sign out):

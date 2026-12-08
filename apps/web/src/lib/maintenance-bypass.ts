@@ -92,7 +92,7 @@ function safeEqual(a: string, b: string): boolean {
 /**
  * Mint a bypass token valid until `nowSeconds + ttlSeconds`, bound to
  * `userId` — the admin who requested it (`POST /api/maintenance/bypass`
- * already resolves this via `supabase.auth.getUser()` before calling in).
+ * already resolves the caller identity before calling in).
  */
 export async function createBypassToken(
   userId: string,

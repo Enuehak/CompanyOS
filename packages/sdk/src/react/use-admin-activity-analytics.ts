@@ -12,7 +12,7 @@
  * not serve. Nothing there is removed — every export stays public API — but new
  * work does not extend it.
  *
- * Both routes are gated by supabaseAuth + requireAdmin on the server. These
+ * Both routes are gated by ownerAuth + requireAdmin on the server. These
  * hooks do not re-check the caller's role; a non-admin gets a rejected query,
  * which is the correct place for that decision to live.
  */

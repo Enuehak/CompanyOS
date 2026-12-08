@@ -212,7 +212,7 @@ function isWebGpuRendererPipelineFrame(
 // Supabase gotrue `TOKEN_EXPIRED` auth-session rejection noise — a Supabase
 // auth session JWT expired mid-flight (during a page load after a Google OAuth
 // redirect, or during a stale session transition), and a fire-and-forget
-// `.then()` on a Supabase auth call (e.g. `supabase.auth.getUser()` or session
+// `.then()` on a Supabase auth call (e.g. the Supabase user lookup or session
 // refresh) rejected with the plain gotrue error object
 // `{ code: 400, message: "TOKEN_EXPIRED", status: "INVALID_ARGUMENT" }`.
 // Because the rejected value is a plain object (NOT an Error), Sentry's
