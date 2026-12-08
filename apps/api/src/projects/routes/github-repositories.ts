@@ -596,7 +596,7 @@ export function registerGithubRepositoriesRoutes(): void {
           base,
           body: prBody,
           draft,
-          auth: { token: token.token, source: 'app_installation' },
+          auth: { token: token.token },
         });
         return c.json({
           account_id: scope.accountId,

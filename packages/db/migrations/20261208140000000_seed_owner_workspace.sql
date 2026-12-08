@@ -1,5 +1,11 @@
 -- Migration: seed_owner_workspace
 --
+-- backfill-safe: kortix.accounts / kortix.account_memberships /
+-- kortix.role_assignments / kortix.projects — at most ONE row per table (every
+-- insert is `where not exists` on the same fixed owner id), so no writer queues
+-- behind it for any measurable time; and on a deployment that already seeded
+-- (the only real one), every statement is a no-op index probe.
+--
 -- Single-user fork: seed the fixed owner account and a default workspace.
 --
 -- Why this exists: 20261208095921000_consolidate_users_to_owner.sql was

@@ -19,6 +19,8 @@ const MACHINE_TOKEN = 'kortix_tnl_machine-secret';
 const OWNER = '00000000-0000-4000-a000-0000000000d1';
 const STRANGER = '00000000-0000-4000-a000-0000000000d2';
 const PERSON_JWT = 'person.jwt.token';
+/** The single-user fork's fixed owner: every non-machine bearer resolves to it. */
+const FIXED_OWNER = '00000000-0000-0000-0000-000000000001';
 const SESSION_BOUND_PAT = 'kortix_pat_sessionbound';
 const TICKET = 'T'.repeat(43);
 const START = Date.parse('2026-12-05T12:00:00Z');
@@ -135,10 +137,12 @@ beforeEach(() => {
   spyOn(apiKeys, 'validateSecretKey').mockImplementation((async () => ({ isValid: false })) as never);
   spyOn(previewOwnership, 'canAccessPreviewSandbox').mockImplementation(async (input: { userId?: string }) => {
     accessUser.push(input.userId ?? '');
-    return input.userId === OWNER;
+    // A person bearer is the FIXED owner of the single-user fork, not the
+    // ticket's OWNER constant: both are admitted here.
+    return input.userId === OWNER || input.userId === FIXED_OWNER;
   });
   spyOn(previewOwnership, 'canAccessSandboxSession').mockImplementation(
-    async (input: { userId: string }) => input.userId === OWNER,
+    async (input: { userId: string }) => input.userId === OWNER || input.userId === FIXED_OWNER,
   );
   spyOn(backend, 'loadSandbox').mockImplementation(async (id: string) => ({
     sandboxId: `uuid-${id}`,
