@@ -40,6 +40,7 @@ const MARKETING_ROUTES = [
   '/download',
   '/enterprise',
   '/legal',
+  '/pricing',
   '/security',
   '/self-hosted',
   '/services',
@@ -88,6 +89,7 @@ const SELF_HOST_MARKETING_ONLY = [
   '/developers',
   '/loopmaxxing',
   '/enterprise',
+  '/pricing',
   '/services',
   '/case-studies',
   '/framework',
@@ -135,6 +137,7 @@ const PUBLIC_ROUTES = [
   '/countryerror', // Country restriction error page should be public
   '/enterprise', // Enterprise page should be public
   '/services', // Services (AI Transformation) sales page should be public
+  '/pricing', // Pricing page should be public
   '/case-studies', // Case studies page should be public
   '/framework', // Framework page should be public
   '/multiplayer', // Multiplayer AI page should be public
@@ -161,6 +164,7 @@ const MARKDOWN_NEGOTIATION_ROUTES = new Set([
   '/about',
   '/developers',
   '/enterprise',
+  '/pricing',
 ]);
 
 function supportsMarkdownNegotiation(pathname: string): boolean {
