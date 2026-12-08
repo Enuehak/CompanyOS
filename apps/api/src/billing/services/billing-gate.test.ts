@@ -1,344 +1,77 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-// checkBillingActive/assertBillingActive read `config.KORTIX_BILLING_INTERNAL_ENABLED`
-// and delegate account lookup to getCreditAccount + ensureFreeTierAccountReady.
-// Mocked so this file can drive every branch (no_account / insufficient_credits /
-// subscription_required / ok) without a real DB or Stripe state.
-let billingEnabled = true;
-let account: Record<string, unknown> | null = null;
+// Personal (single-user, self-hosted) fork: billing is permanently off.
+// checkBillingAdmission, checkBillingActive and assertBillingActive always
+// allow: every account id answers `{ ok: true }`, no admission hold is ever
+// taken, and no denial (`no_account` / `insufficient_credits` /
+// `subscription_required`) or 402 can occur, whatever the account row, the
+// wallet balance, or the billing flag says. The gate reads no billing state
+// at all (billing-gate.ts), so there is nothing to mock here. `BillingGateError`
+// still exists — llm-gateway/admit.ts and hooks.ts import it — but nothing
+// throws it now; the last describe pins its unchanged shape.
 
-mock.module('../../config', () => ({
-  config: new Proxy(
-    {},
-    {
-      get: (target: Record<PropertyKey, unknown>, key) => {
-        if (Object.hasOwn(target, key)) return target[key];
-        if (key === 'KORTIX_BILLING_INTERNAL_ENABLED') return billingEnabled;
-        return target[key];
-      },
-    },
-  ),
-}));
+const { assertBillingActive, checkBillingActive, checkBillingAdmission, BillingGateError } =
+  await import('./billing-gate');
 
-// What the free-tier check hands back: the row it read, or null after a repair.
-let freeTierRow: Record<string, unknown> | null = null;
-let accountReads = 0;
+// Account ids standing in for the states that used to decide the gate: a
+// funded wallet, a drained wallet, no credit account at all, an active
+// subscription at $0 or with credit, and a lapsed subscription with a
+// deep-negative wallet. The gate takes only the id, so each id is just a
+// label for one old denial case.
+const ACCOUNT_IDS = [
+  'acct-funded',
+  'acct-drained',
+  'acct-no-row',
+  'acct-subscription-zero',
+  'acct-subscription-credit',
+  'acct-lapsed-negative',
+] as const;
 
-mock.module('./free-tier', () => ({
-  ensureFreeTierAccountReady: async () => freeTierRow,
-}));
-
-// The whole module is replaced, so every symbol the gate's import graph reads
-// from it has to exist here, or the file fails to link before a test runs.
-mock.module('../repositories/credit-accounts', () => ({
-  getCreditAccount: async () => {
-    accountReads += 1;
-    return account;
-  },
-  getCreditBalance: async () => null,
-  updateCreditAccount: async () => undefined,
-  upsertCreditAccount: async () => undefined,
-}));
-
-// The admission hold is a real row-locked DB write in production; here it is
-// emulated against the fixture balance — it succeeds when the wallet can cover
-// the floor and throws `InsufficientCreditsError` when it cannot, as `wallet.debit`
-// does. `debitFault` makes the next holds throw that error instead (a lost race, a
-// SQL or transport fault).
-const holdCalls: number[] = [];
-let debitFault: Error | null = null;
-const { InsufficientCreditsError, WalletUnavailableError } = await import('../../errors');
-
-mock.module('../wallet', () => ({
-  wallet: {
-    debit: async (input: { amount: number }) => {
-      holdCalls.push(input.amount);
-      if (debitFault) throw debitFault;
-      if (Number(account?.balance ?? 0) < input.amount) throw new InsufficientCreditsError(Number(account?.balance ?? 0), input.amount);
-      return { amount: input.amount, balance: 0, transactionId: 'tx', replayed: false };
-    },
-  },
-}));
-
-const { assertBillingActive, checkBillingActive, BillingGateError } = await import(
-  './billing-gate'
-);
-
-function creditAccount(overrides: Record<string, unknown> = {}) {
-  return {
-    accountId: 'acct-1',
-    balance: '100.00',
-    tier: 'free',
-    paymentStatus: 'active',
-    stripeSubscriptionId: null,
-    stripeSubscriptionStatus: null,
-    ...overrides,
-  };
-}
-
-// An upload admission (a prompt attachment `begin`) spends no compute. It must
-// take the prompt path's decision without the admission hold: only an LLM
-// gateway settle reconciles that hold, so a hold per upload is never refunded.
-describe('checkBillingAdmission — the prompt path decision without a hold', () => {
-  test('a funded account is admitted and no credits are deducted', async () => {
-    const { checkBillingAdmission } = await import('./billing-gate');
-    billingEnabled = true;
-    account = creditAccount({ balance: '5.00' });
-    holdCalls.length = 0;
-    expect(await checkBillingAdmission('acct-1')).toEqual({ ok: true });
-    expect(holdCalls).toEqual([]);
-  });
-
-  test('the gate reuses the row the free-tier check read instead of reading it again', async () => {
-    const { checkBillingAdmission } = await import('./billing-gate');
-    billingEnabled = true;
-    account = null;
-    freeTierRow = creditAccount({ balance: '5.00' });
-    accountReads = 0;
-    try {
-      expect(await checkBillingAdmission('acct-1')).toEqual({ ok: true });
-      expect(accountReads).toBe(0);
-    } finally {
-      freeTierRow = null;
-    }
-  });
-
-  test('a drained account gets the same blocked result checkBillingActive returns', async () => {
-    const { checkBillingAdmission } = await import('./billing-gate');
-    billingEnabled = true;
-    account = creditAccount({ balance: '0' });
-    holdCalls.length = 0;
-    const admission = await checkBillingAdmission('acct-1');
-    expect(admission.ok).toBe(false);
-    expect(admission).toEqual(await checkBillingActive('acct-1'));
-    expect(holdCalls).toEqual([]);
-  });
-
-  test('billing disabled admits every account', async () => {
-    const { checkBillingAdmission } = await import('./billing-gate');
-    billingEnabled = false;
-    account = null;
-    expect(await checkBillingAdmission('acct-1')).toEqual({ ok: true });
-    billingEnabled = true;
-  });
-});
-
-describe('checkBillingActive — real reason per gate (ERROR-TAXONOMY finding #4)', () => {
-  test('billing disabled (self-host): always ok, regardless of account state', async () => {
-    billingEnabled = false;
-    account = null;
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(true);
-  });
-
-  test('no credit account at all → reason "no_account"', async () => {
-    billingEnabled = true;
-    account = null;
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe('no_account');
-      expect(result.billingState).toBe('no_account');
-    }
-  });
-
-  test('free account that never subscribed and has no balance → "insufficient_credits", billingState no_subscription', async () => {
-    billingEnabled = true;
-    account = creditAccount({
-      tier: 'free',
-      balance: '0',
-      stripeSubscriptionStatus: 'canceled',
-    });
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe('insufficient_credits');
-      expect(result.billingState).toBe('no_subscription');
-      expect('billingModel' in result).toBe(false);
-      expect(result.hasSubscription).toBe(false);
-    }
-  });
-
-  test('credits account on an ACTIVE subscription with a drained wallet is REFUSED (the floor is universal)', async () => {
-    // Was: admitted with no hold, because a paying subscription bypassed the
-    // wallet floor. That is the exact shape that spent $588.81 against a $150
-    // grant on a $0 wallet. It now 402s like anyone else.
-    billingEnabled = true;
-    account = creditAccount({
-      tier: 'credits',
-      balance: '0.0099614711',
-      stripeSubscriptionId: 'sub_live',
-      stripeSubscriptionStatus: 'active',
-    });
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.billingState).toBe('out_of_credits');
-      expect(result.reason).toBe('insufficient_credits');
-      // Still recognised as a paying customer, so the client says "Top up".
-      expect(result.hasSubscription).toBe(true);
+describe('checkBillingAdmission — always allow, no hold', () => {
+  test('every account id is admitted and no credits are deducted', async () => {
+    for (const accountId of ACCOUNT_IDS) {
+      expect(await checkBillingAdmission(accountId)).toEqual({ ok: true });
     }
   });
 });
 
-describe('checkBillingActive — billingState is the unambiguous discriminator', () => {
-  test('a drained FREE account reports no_subscription even though its 402 code stays insufficient_credits', async () => {
-    billingEnabled = true;
-    account = creditAccount({ tier: 'free', balance: '0' });
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.billingState).toBe('no_subscription');
-      expect(result.reason).toBe('insufficient_credits');
+describe('checkBillingActive — always allow, no hold', () => {
+  test('every account id answers ok with no holdUsd', async () => {
+    for (const accountId of ACCOUNT_IDS) {
+      const result = await checkBillingActive(accountId);
+      expect(result).toEqual({ ok: true });
+      expect('holdUsd' in result).toBe(false);
     }
   });
-
-  test('a drained legacy PAID account reports out_of_credits with the top-up-or-raise message', async () => {
-    billingEnabled = true;
-    account = creditAccount({ tier: 'tier_2_20', balance: '0' });
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.billingState).toBe('out_of_credits');
-      expect(result.reason).toBe('insufficient_credits');
-      expect(result.message).toBe('Out of credits. Top up or raise your plan to keep your agents running.');
-    }
-  });
-
 });
 
-describe('assertBillingActive / BillingGateError — the reason survives the throw (not hardcoded)', () => {
-  test('throws BillingGateError carrying the real reason as `.reason`, not a generic constant', async () => {
-    billingEnabled = true;
-    account = null; // no_account
-    let caught: unknown;
-    try {
-      await assertBillingActive('acct-1');
-    } catch (err) {
-      caught = err;
-    }
-    expect(caught).toBeInstanceOf(BillingGateError);
-    expect((caught as InstanceType<typeof BillingGateError>).reason).toBe('no_account');
-  });
-
-  test('the 402 body carries the blocked account, its balance, billing_state and has_subscription (no billing_model)', async () => {
-    // The exact "$-9k Team account" case: a real subscription row that lapsed
-    // to unpaid and a deep-negative wallet. The client routes it to top-up, not
-    // to "subscribe from Free", and scopes the upgrade dialog to account_id.
-    billingEnabled = true;
-    account = creditAccount({
-      tier: 'credits',
-      balance: '-9237.85',
-      stripeSubscriptionId: 'sub_lapsed',
-      stripeSubscriptionStatus: 'unpaid',
-    });
-    try {
-      await assertBillingActive('acct-1');
-      throw new Error('expected assertBillingActive to throw');
-    } catch (err) {
-      const gateError = err as InstanceType<typeof BillingGateError>;
-      const body = await gateError.res!.clone().json();
-      expect(body.code).toBe('insufficient_credits');
-      expect(body.account_id).toBe('acct-1');
-      expect(body.balance).toBe(-9237.85);
-      expect('billing_model' in body).toBe(false);
-      expect(body.billing_state).toBe('payment_failed');
-      expect(body.has_subscription).toBe(true);
+describe('assertBillingActive — resolves, never throws', () => {
+  test('every account id resolves to ok', async () => {
+    for (const accountId of ACCOUNT_IDS) {
+      await expect(assertBillingActive(accountId)).resolves.toEqual({ ok: true });
     }
   });
-
-  test.each([
-    // A drained Team wallet is never rendered as "no plan".
-    ['canceled', 'active', 'out_of_credits'],
-    // A failing card is told to fix payment, not to subscribe.
-    ['past_due', 'past_due', 'payment_failed'],
-  ])('the 402 body of a drained credits "%s" subscription (payment status "%s") carries billing_state "%s"', async (status, paymentStatus, state) => {
-    billingEnabled = true;
-    account = creditAccount({
-      tier: 'credits',
-      balance: '0',
-      stripeSubscriptionId: 'sub_x',
-      stripeSubscriptionStatus: status,
-      paymentStatus,
-    });
-    try {
-      await assertBillingActive('acct-1');
-      throw new Error('expected assertBillingActive to throw');
-    } catch (err) {
-      const gateError = err as InstanceType<typeof BillingGateError>;
-      const body = await gateError.res!.clone().json();
-      expect(body.billing_state).toBe(state);
-      expect(body.code).toBe('insufficient_credits');
-      expect(body.has_subscription).toBe(true);
-    }
-  });
-
 });
 
-describe('the wallet floor applies to every subscription that is not paying', () => {
-  test('an ACTIVE credits subscription WITH credit takes the hold like everyone else', async () => {
-    billingEnabled = true;
-    holdCalls.length = 0;
-    account = creditAccount({
-      tier: 'credits',
-      balance: '25',
-      stripeSubscriptionId: 'sub_live',
-      stripeSubscriptionStatus: 'active',
-    });
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.holdUsd).toBe(0.01);
-    expect(holdCalls.length).toBe(1);
-  });
-
-  test('a PAST_DUE credits account with an empty wallet is blocked as payment_failed, not "subscribe"', async () => {
-    billingEnabled = true;
-    holdCalls.length = 0;
-    account = creditAccount({
-      tier: 'credits',
-      balance: '0',
-      stripeSubscriptionId: 'sub_dunning',
-      stripeSubscriptionStatus: 'past_due',
-      paymentStatus: 'past_due',
-    });
-    const result = await checkBillingActive('acct-1');
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.billingState).toBe('payment_failed');
-      expect(result.reason).toBe('insufficient_credits');
-      expect(result.reason).not.toBe('subscription_required');
-      expect(result.message).toContain('payment');
-    }
-  });
-
-});
-
-describe('the admission hold: only the wallet saying no blocks the account', () => {
-  test('a hold that lost the race to an empty wallet blocks with insufficient_credits', async () => {
-    billingEnabled = true;
-    account = creditAccount({ balance: '25' });
-    debitFault = new InsufficientCreditsError(0, 0.01);
-    try {
-      const result = await checkBillingActive('acct-1');
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.reason).toBe('insufficient_credits');
-    } finally {
-      debitFault = null;
-    }
-  });
-
-  // prod 2026-11-12: a stalled control plane told funded accounts they had no credit.
-  test('a wallet fault is thrown as the retryable 503, never a billing refusal', async () => {
-    billingEnabled = true;
-    account = creditAccount({ balance: '25' });
-    debitFault = new WalletUnavailableError();
-    try {
-      const error = await assertBillingActive('acct-1').then(() => null, (err: unknown) => err);
-      expect(error).toBeInstanceOf(WalletUnavailableError);
-      expect(error).not.toBeInstanceOf(BillingGateError);
-      expect((error as { statusCode?: number }).statusCode).toBe(503);
-    } finally {
-      debitFault = null;
-    }
+describe('BillingGateError — the class still exists with its old shape', () => {
+  test('constructing it carries the reason, balance and 402 body', async () => {
+    const gateError = new BillingGateError(
+      'insufficient_credits',
+      -9237.85,
+      'Out of credits. Top up or raise your plan to keep your agents running.',
+      'acct-lapsed-negative',
+      { hasSubscription: true, billingState: 'payment_failed' },
+    );
+    expect(gateError).toBeInstanceOf(BillingGateError);
+    expect(gateError.reason).toBe('insufficient_credits');
+    expect(gateError.balance).toBe(-9237.85);
+    expect(gateError.status).toBe(402);
+    const body = await gateError.res!.clone().json();
+    expect(body.code).toBe('insufficient_credits');
+    expect(body.account_id).toBe('acct-lapsed-negative');
+    expect(body.balance).toBe(-9237.85);
+    expect(body.billing_state).toBe('payment_failed');
+    expect(body.has_subscription).toBe(true);
+    expect('billing_model' in body).toBe(false);
   });
 });

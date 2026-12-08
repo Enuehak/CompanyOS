@@ -11,7 +11,7 @@
 | 로그인 없음 | Supabase 로그인 제거. 모든 요청은 고정 단일 사용자 `owner`로 동작 | `apps/api/src/shared/owner.ts` |
 | 공개 주소 보호 | `ACCESS_TOKEN` 환경변수 1개로 게이트. 미설정 시 로컬 전용 모드(모두 통과), 설정 시 `Authorization: Bearer <토큰>` 또는 `access_token` 쿠키 필요 | `apps/api/src/middleware/access-token.ts` |
 | LLM 기본값 | 환경변수로 받은 무료 키 사용, 기본 모델 Gemini (`LLM_GATEWAY_DEFAULT_MODEL` 기본값 `google/gemini-2.5-flash`) | `apps/api/src/config.ts`, `apps/api/src/llm-gateway/credentials/gateway-keys.ts` |
-| 결제·회사·팀 제거 | 내부 과금 게이트 비활성화 (`KORTIX_BILLING_INTERNAL_ENABLED=false`), 회사·팀·결제 관련 코드 제거 대상 (아래 목록 — 백엔드 인증·Supabase 확정, 결제·팀 진행 중) | `apps/api/src/config.ts` |
+| 결제·회사·팀 제거 | 내부 과금 게이트 비활성화 (`KORTIX_BILLING_INTERNAL_ENABLED=false`), 회사·팀·결제 관련 코드 제거 (아래 목록 — 백엔드 인증·Supabase·프론트 인증·결제·팀 확정) | `apps/api/src/config.ts` |
 | Manus 스타일 UI | 3단 레이아웃(사이드바 · 채팅 · 에이전트 작업 패널) | `apps/web/src/features/manus-shell/manus-three-column-shell.tsx` |
 | OpenShift 루트리스 | 임의 UID로 실행, 포트 8080, `runAsNonRoot: true` | `infra/openshift/` |
 
@@ -43,21 +43,37 @@
 
 주의: `supabase/` 스택 전체가 삭제된 것은 아니다. auth만 제거했고 rest·realtime·storage·meta·studio·db·Kong·MinIO는 아직 남아 있다.
 
-### 진행 중 — 프론트 인증 제거 (워커 3), 결제·팀 제거 (워커 11)
+### 확정 — 프론트 인증 제거 (워커 3, 커밋 `193baacf`, 삭제 123개 파일)
 
-아직 커밋되지 않아 확정할 수 없다. 2026-12-08 19:05 기준 작업 트리에 미커밋 삭제 239건이 있다.
+`git show --name-status --diff-filter=D 193baacf`으로 확인.
 
-| 후보 | 상태 | 근거 |
-| --- | --- | --- |
-| `apps/web/src/app/[locale]/(auth)/` 로그인·회원가입 페이지 | 진행 중 (미커밋 삭제 36건) | `git status` |
-| `apps/web/src/features/billing/` 결제 UI | 진행 중 (미커밋 삭제 83건) | `git status` |
-| `apps/web/src/lib/auth/` 인증 라이브러리 | 진행 중 (미커밋 삭제 38건) | `git status` |
-| `apps/web/src/features/workspace/settings/tabs/` 결제·플랜 탭 (`credits-tab.tsx`, `plan-tab.tsx` 등) | 진행 중 (미커밋 삭제 4건) | `git status` — 경로 주의: `(app)/settings/` 라우트 파일 자체는 아직 남아 있다 |
-| `apps/web/src/app/[locale]/(app)/checkout/page.tsx`, `redeem/page.tsx`, `invites/[inviteId]/page.tsx` | 진행 중 (미커밋 삭제) | `git status` |
-| `apps/api/src/billing/` (과금 게이트·지갑·장부 서비스) | 진행 중 (미커밋) | 디렉터리·파일이 아직 존재, 서비스 파일만 수정됨 |
-| 회사·팀 관련 API 라우트 및 웹 페이지 | 진행 중 | 워커 11 보고 대기 |
+| 삭제 파일 | 비고 |
+| --- | --- |
+| `apps/web/src/app/[locale]/(auth)/` 로그인·회원가입·비밀번호 재설정·전화 인증 페이지 37건 |  |
+| `apps/web/src/lib/auth/` 인증 라이브러리 38건 |  |
+| `apps/web/src/app/(auth)/` + `apps/web/src/app/(system)/api/auth/` 인증 API 라우트 20건 | 콜백·세션·OTP·비밀번호·MFA·sign-out |
+| `apps/web/src/features/auth/` 11건 (`google-signin.tsx`, `kortix-auth-frame.tsx`, signup-wizard, phone-verification) |  |
+| `apps/web/src/lib/supabase/` 9건 |  |
+| 기타 8건 (`hooks/account` 2건, `config/sign-in-paths-redirect.test.ts`, `features/providers` 1건, `features/workspace/settings/tabs` 1건, `src` 루트 3건) |  |
 
-워커 3·11의 커밋이 끝나면 이 표를 "확정"으로 옮긴다.
+### 확정 — 결제·팀 제거 (워커 11, 커밋 `475f619d`, 삭제 117개 파일)
+
+`git show --name-status --diff-filter=D 475f619d`으로 확인.
+
+| 삭제 파일 | 비고 |
+| --- | --- |
+| `apps/web/src/features/billing/` 결제 UI 83건 (cost-explorer 25건 포함) |  |
+| `apps/web/src/features/accounts/settings/` 결제·거래 탭 (`billing-tab.tsx`, `transactions-tab.tsx` 등) 4건 |  |
+| `apps/web/src/features/workspace/settings/tabs/` 결제·플랜 탭 (`credits-tab.tsx`, `plan-tab.tsx` 등) 3건 | `(app)/settings/` 라우트 파일 자체는 남아 있다 |
+| `apps/web/src/app/[locale]/(app)/checkout/page.tsx`, `redeem/page.tsx`, `invites/[inviteId]/page.tsx`, `workspaces/[id]/(capabilities)/members/page.tsx` |  |
+| `apps/web/src/app/[locale]/(public)/(marketing)/pricing/page.tsx` + `features/marketing/pricing/` 가격 페이지 2건 |  |
+| `apps/web/src/app/[locale]/admin/accounts/` 계정 관리 페이지 7건 + `admin/credit-codes/page.tsx` |  |
+| `apps/web/src/components/iam/enterprise-upsell.tsx` (+ 테스트) |  |
+| `apps/api/src/accounts/core/` 팀 라우트 (`members.ts`, `invites.ts`, `member-role-write.ts`) |  |
+| `apps/api/src/accounts/iam/` 팀·Enterprise 라우트 (`sso.ts`, `sso-provisioning.ts`, `scim-tokens.ts`, `enterprise-demo.ts`) | 삭제 라우트는 `retired.ts`에 410으로 등록됨 |
+| `apps/api/src/__tests__/` 팀·게이트 전용 테스트 4건 (`unit-iam-entitlement-gates`, `unit-members-userid-param`, `unit-sso-enforce-sign-out`, `unit-sso-provisioning`) |  |
+
+주의: `apps/api/src/billing/` (과금 게이트·지갑·장부 서비스)는 삭제되지 않았다. 파일은 유지되고 게이트만 항상 허용으로 바뀌었다 (`checkBillingActive`·`checkBillingAdmission` 항상 `{ ok: true }`, debit/settle 패스스루, 커밋 `475f619d`·`456e80b0`).
 
 ## 환경변수 (이름만 — 값 절대 기재 금지)
 
