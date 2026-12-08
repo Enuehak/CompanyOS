@@ -75,6 +75,12 @@ const SERPER_RESULTS = JSON.stringify({
 const PAGE = `<!doctype html><html><head><title>Example Domain</title><style>body{color:red}</style></head>
 <body><h1>Example Domain</h1><script>track()</script><p>This domain is for use in documentation examples.</p></body></html>`;
 
+// DuckDuckGo's no-JavaScript results page: the keyless tail of the chain.
+const DDG_PAGE = `<div class="result">
+<a rel="nofollow" class="result__a" href="https://guide.example/tray">Cable tray <b>guide</b></a>
+<a class="result__snippet" href="https://guide.example/tray">Mount it under the desk.</a>
+</div>`;
+
 type Answer = { status: number; body: string; type?: string };
 const PLAN_LIMIT: Answer = { status: 432, body: '{"detail":{"error":"This request exceeds your plan\'s set usage limit."}}' };
 const SERPER_OK: Answer = { status: 200, body: SERPER_RESULTS };
@@ -83,11 +89,23 @@ const HTML_PAGE: Answer = { status: 200, body: PAGE, type: 'text/html; charset=u
 /** Upstream answers by host: the provider, Serper, or the page being read. Records each host and Serper's request. */
 let serperRequest: { key: string | null; body: unknown } | null = null;
 let serperUrl = '';
-function network(provider: Answer, serper: Answer = SERPER_OK, page: Answer = HTML_PAGE) {
+function network(provider: Answer, serper: Answer = SERPER_OK, page: Answer = HTML_PAGE, keylessRefuses = false) {
+  const ddg: Answer = keylessRefuses
+    ? { status: 403, body: 'bot challenge', type: 'text/html' }
+    : { status: 200, body: DDG_PAGE, type: 'text/html; charset=utf-8' };
+  const wiki: Answer = keylessRefuses ? { status: 503, body: '{}' } : { status: 200, body: '{"query":{"search":[]}}' };
   const upstream = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     fetched.push(new URL(url).host);
-    const answer = url.startsWith('https://google.serper.dev/') ? serper : url.startsWith('https://page.example/') ? page : provider;
+    const answer = url.startsWith('https://google.serper.dev/')
+      ? serper
+      : url.startsWith('https://html.duckduckgo.com/')
+        ? ddg
+        : url.startsWith('https://ko.wikipedia.org/')
+          ? wiki
+          : url.startsWith('https://page.example/')
+            ? page
+            : provider;
     if (answer === serper) {
       serperRequest = { key: new Headers(init?.headers).get('x-api-key'), body: JSON.parse(String(init?.body)) };
       serperUrl = url;
@@ -171,8 +189,8 @@ describe('web search fallback (KRTX-5162)', () => {
     expect(body.results).toEqual([{ title: 'Tray recall', url: 'https://news.example/recall', content: 'A recall.', published_date: '2 hours ago' }]);
   });
 
-  test('when Serper refuses too, the answer stays 503 tool_unavailable', async () => {
-    network(PLAN_LIMIT, { status: 403, body: '{"message":"Not enough credits"}' });
+  test('when every backend refuses, the answer stays 503 tool_unavailable', async () => {
+    network(PLAN_LIMIT, { status: 403, body: '{"message":"Not enough credits"}' }, HTML_PAGE, true);
 
     const response = await call('tavily', '/search', { query: 'desk cable tray' });
     const body = (await response.json()) as SearchBody;
@@ -181,14 +199,28 @@ describe('web search fallback (KRTX-5162)', () => {
     expect(body.error).toBe('tool_unavailable');
   });
 
-  test('with no Serper key there is no search fallback: 503 tool_unavailable, Serper never called', async () => {
+  test('when Serper refuses, the keyless backend answers instead of the 503', async () => {
+    network(PLAN_LIMIT, { status: 403, body: '{"message":"Not enough credits"}' });
+
+    const response = await call('tavily', '/search', { query: 'desk cable tray' });
+    const body = (await response.json()) as SearchBody;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-kortix-backend')).toBe('duckduckgo');
+    expect(body.results[0]?.url).toBe('https://guide.example/tray');
+  });
+
+  test('with no Serper key the keyless backends still answer, and Serper is never called', async () => {
     delete config.SERPER_API_KEY;
     network(PLAN_LIMIT);
 
     const response = await call('tavily', '/search', { query: 'desk cable tray' });
+    const body = (await response.json()) as SearchBody;
 
-    expect(response.status).toBe(503);
-    expect(fetched).toEqual(['api.tavily.com']);
+    expect(response.status).toBe(200);
+    expect(body.results[0]?.url).toBe('https://guide.example/tray');
+    expect(fetched).toContain('html.duckduckgo.com');
+    expect(fetched).not.toContain('google.serper.dev');
   });
 
   test("a provider 5xx is the provider's answer and passes through (KRTX-2073), not a fallback", async () => {
