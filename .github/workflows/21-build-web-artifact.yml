@@ -44,11 +44,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter Kortix-Computer-Frontend build
+      - name: Pack built .next output (no cache)
+        run: tar --exclude=.next/cache -czf /tmp/web-next-build.tar.gz -C apps/web .next && ls -la /tmp/web-next-build.tar.gz
       - name: Upload built .next output
         uses: actions/upload-artifact@v4
         with:
           name: web-next-build
-          path: |
-            apps/web/.next
-            !apps/web/.next/cache/**
+          path: /tmp/web-next-build.tar.gz
           retention-days: 1
