@@ -37,9 +37,13 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Runs as the image default user (USER bun, uid 1000 — see apps/api/Dockerfile).
+  # No root override: the migration only talks to Postgres over the network
+  # and writes temp files under /tmp (world-writable); it mounts no volume
+  # and binds no port. If a future migration needs a host-owned path, fix the
+  # path ownership (chgrp/chmod) instead of re-adding a root override.
   kortix-migrate:
     image: ${API_IMAGE}
-    user: "0:0"
     command: ["bun", "/app/packages/db/scripts/migrate.ts", "bootstrap"]
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@supabase-db:5432/postgres
@@ -50,9 +54,15 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Runs as the image default user (USER bun, uid 1000 — see apps/api/Dockerfile).
+  # No root override: the API's only writable path, /app/<service>/.kortix-data,
+  # is created bun-owned (chgrp 0 + g=u for arbitrary-UID runtimes) at image
+  # build time; it mounts no volume, binds only port 8008 (> 1024), and
+  # reaches Postgres/MinIO over the network. If a host-owned volume is ever
+  # mounted here, fix its ownership (chgrp/chmod) instead of re-adding a
+  # root override.
   kortix-api:
     image: ${API_IMAGE}
-    user: "0:0"
     ports:
       - "127.0.0.1:${API_PORT}:8008"
     extra_hosts:
@@ -258,7 +268,16 @@ services:
   # shares $HOME with the Linux VM by default, so a path under the operator's
   # home directory is mountable both ways; on native Linux Docker the path
   # trivially exists on "the host" because the daemon IS the host.
+  # Docker/VPS-only: this service mounts the host Docker socket, which is
+  # root-equivalent on the host and does not exist on OpenShift — never
+  # render it into an OpenShift manifest. It lives behind the `updater`
+  # profile, so a plain `docker compose up -d` does NOT start it; enable it
+  # on a Docker host with `docker compose --profile updater up -d`.
+  # On-demand updates still work without the profile: `kortix self-host
+  # update` runs it via `docker compose run --rm --no-deps kortix-updater
+  # once`, and `run` starts a profiled service explicitly.
   kortix-updater:
+    profiles: ["updater"]
     # Pinned by digest, not a floating :latest/:cli tag: this container holds
     # the mounted Docker socket (root-equivalent on the host), so an
     # unreviewed upstream tag move is a direct supply-chain risk, not just an
@@ -379,6 +398,9 @@ services:
   # when KORTIX_DOMAIN is set — see renderFullDockerCompose() in
   # compose-assets.ts. Terminates ACME HTTP-01 TLS on 80/443 and routes
   # api.<domain> -> kortix-api/llm-gateway and <domain> -> frontend/Kong.
+  # Self-host (VPS/Docker) only: on OpenShift there is no Caddy — the Route
+  # terminates TLS and routes to the services directly, so this service is
+  # never rendered into an OpenShift manifest.
   caddy:
     image: caddy:2.10.2-alpine
     ports:
