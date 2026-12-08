@@ -21,4 +21,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter kortix-api exec tsc --noEmit
+      # apps/api/package.json: typecheck script is tsgo-based; raw tsc is not
+      # this repo's checker (same pattern as 03-gateway-typecheck.yml).
+      - run: pnpm --filter kortix-api typecheck
