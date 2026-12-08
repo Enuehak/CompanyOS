@@ -1,3 +1,15 @@
+// RLS posture (single-owner fork, no Supabase Auth):
+// Every data table enables RLS with no policy — default-deny. Only the
+// API reads and writes these tables, acting as the single fixed owner
+// ('00000000-0000-0000-0000-000000000001', see
+// apps/api/src/shared/owner.ts). This schema declares no per-user policy.
+// The SQL CREATE POLICY statements in packages/db/migrations still
+// reference Supabase Auth JWT roles (auth.role(), TO authenticated); they
+// are stale after GoTrue removal and need a follow-up migration. Do not
+// edit history migrations. Session/token tables are kept, not deleted:
+// account_tokens and account_session_activity keep machine-credential
+// rows only, all scoped to the single owner; used_refresh_tokens is dead
+// (no GoTrue refresh flow mints into it any more).
 import { relations, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
