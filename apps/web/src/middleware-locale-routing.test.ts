@@ -20,23 +20,26 @@ const GERMAN_SESSION = `base64-${Buffer.from(
 ).toString('base64url')}`;
 
 describe('locale rewrite onto app/[locale]', () => {
-  test('unprefixed public pages render in English', async () => {
-    for (const path of ['/pricing', '/legal', '/auth', '/game-of-life']) {
+  test('unprefixed public pages render in the default locale (Korean)', async () => {
+    for (const path of ['/pricing', '/legal', '/about', '/game-of-life']) {
       const response = await middleware(request(path));
-      expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/en${path}`);
-      expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBe('en');
+      expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/ko${path}`);
+      expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBe('ko');
     }
   });
 
-  test('the homepage rewrites to /en and keeps the agent discovery Link header', async () => {
+  test('the homepage redirects to the landing door', async () => {
     const response = await middleware(request('/'));
-    expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/en`);
-    expect(response.headers.get('link')).toContain('rel="api-catalog"');
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`${ORIGIN}/workspaces/start`);
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
   });
 
-  test('a profile locale in the session cookie picks the static page variant', async () => {
+  test('a session cookie locale no longer changes the page variant', async () => {
+    // No sign-in and no session cookie any more: the cookie locale is
+    // ignored and every unprefixed page renders in the default locale.
     const response = await middleware(request('/pricing', GERMAN_SESSION));
-    expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/de/pricing`);
+    expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/ko/pricing`);
   });
 
   test('an explicit prefix wins over the cookie', async () => {
@@ -47,35 +50,35 @@ describe('locale rewrite onto app/[locale]', () => {
   test('public marketing pages do not touch the session: no Set-Cookie on a stale cookie', async () => {
     const response = await middleware(request('/pricing', 'base64-not-a-session'));
     expect(response.headers.getSetCookie()).toEqual([]);
-    expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/en/pricing`);
+    expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/ko/pricing`);
   });
 
-  test('protected routes still bounce an anonymous visitor to /auth', async () => {
+  test('app routes render in the default locale with no auth bounce', async () => {
+    // No sign-in any more: the app runs as the single fixed owner, so there
+    // is no auth gate and no redirect to a sign-in page.
     for (const path of ['/workspaces', '/workspaces/abc/sessions/def', '/settings']) {
       const response = await middleware(request(path));
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(
-        `${ORIGIN}/auth?redirect=${encodeURIComponent(path)}`,
-      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/ko${path}`);
     }
   });
 
   test('explicit app locales are not prefixed again, even with a different cookie locale', async () => {
-    for (const path of ['/en/auth', '/fr/debug/session-fixture', '/en/debug/session-fixture?view=compact']) {
+    for (const path of ['/en/workspaces', '/fr/debug/session-fixture', '/en/debug/session-fixture?view=compact']) {
       const response = await middleware(request(path, GERMAN_SESSION));
       expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}${path}`);
       expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBe(path.split('/')[1]);
     }
   });
 
-  test('locale-prefixed protected routes still require authentication', async () => {
+  test('locale-prefixed app routes render in their prefix locale', async () => {
     for (const path of ['/en/settings', '/fr/workspaces']) {
       const response = await middleware(request(path));
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(
-        `${ORIGIN}/auth?redirect=${encodeURIComponent(path.slice(3))}`,
-      );
-      expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}${path}`);
+      expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBe(path.split('/')[1]);
     }
   });
 
@@ -132,11 +135,12 @@ describe('chat sign-in links carry a dotted token', () => {
   // base64url token here trips gitleaks' generic-api-key rule.
   const DOTTED = 'payload.signature';
 
-  test('an anonymous visitor is sent to sign in, then back to the link', async () => {
+  test('a dotted chat sign-in link renders in the default locale', async () => {
     for (const path of [`/teams/login/${DOTTED}`, `/slack/login/${DOTTED}`]) {
       const response = await middleware(request(path));
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(`${ORIGIN}/auth?redirect=${encodeURIComponent(path)}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/ko${path}`);
     }
   });
 
@@ -233,23 +237,19 @@ describe('docs Markdown negotiation without the middleware', () => {
     expect(accept.test('text/html,application/xhtml+xml,*/*;q=0.8')).toBe(false);
   });
 
-  test("the auth route handlers carry the visitor's cookie locale to the actions", async () => {
-    // KRTX-2072: the auth submits moved from a server action on /auth (whose
-    // page rewrite set X-NEXT-INTL-LOCALE) to /api/auth/* route handlers, which
-    // the middleware skips. The skip must still forward the session cookie's
-    // locale so the actions' server-side copy (rate limits, confirmations)
-    // translates in the visitor's language — and must not turn into an auth
-    // gate or a locale rewrite.
-    for (const path of ['/api/auth/send-code', '/api/auth/password']) {
+  test('an /api route passes through with no locale and no rewrite', async () => {
+    // The /api/auth/* route handlers are deleted with sign-in, and the
+    // middleware skips every /api/* path before any locale logic: no locale
+    // header is forwarded, nothing is rewritten, and no cookie is set.
+    for (const path of ['/api/health']) {
       const response = await middleware(request(path, GERMAN_SESSION));
-      expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBe('de');
-      expect(response.headers.get('x-middleware-request-x-locale')).toBe('de');
+      expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull();
+      expect(response.headers.get('x-middleware-request-x-locale')).toBeNull();
       expect(response.headers.get('x-middleware-rewrite')).toBeNull();
       expect(response.headers.getSetCookie()).toEqual([]);
     }
-    // No session cookie: the default locale, still forwarded and unrewritten.
-    const anonymous = await middleware(request('/api/auth/send-code'));
-    expect(anonymous.headers.get('x-middleware-request-x-next-intl-locale')).toBe('en');
+    const anonymous = await middleware(request('/api/health'));
+    expect(anonymous.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull();
     expect(anonymous.headers.get('x-middleware-rewrite')).toBeNull();
   });
 

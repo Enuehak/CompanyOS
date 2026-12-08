@@ -71,29 +71,34 @@ test('every supported public surface accepts an explicit locale prefix', async (
   }
 });
 
-// "Get started" lands on /signup signed out: it renders, keeps its query for
-// the /auth handoff, and is never bounced to sign-in.
+// "Get started" lands on /signup: it renders in the default locale and
+// keeps its query.
 test('/signup is public and keeps its query', async () => {
   const response = await middleware(
     new NextRequest('http://localhost:3000/signup?returnUrl=%2Finvites%2Fabc&utm_source=pricing'),
   );
   expect(response.headers.get('location')).toBeNull();
   const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
-  expect(rewrite.pathname).toBe('/en/signup');
+  expect(rewrite.pathname).toBe('/ko/signup');
   expect(rewrite.searchParams.get('returnUrl')).toBe('/invites/abc');
   expect(rewrite.searchParams.get('utm_source')).toBe('pricing');
 });
 
-// A self-host with the marketing site off has no product story to tell:
-// /signup goes straight to /auth, query and all.
-test('/signup forwards to /auth with its query when the landing page is disabled', async () => {
+// A self-host with the marketing site off has no product story to tell —
+// but /signup is not marketing content, so it still renders in its locale
+// instead of bouncing anywhere.
+test('/signup still renders in its locale when the landing page is disabled', async () => {
   const previous = process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE;
   process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE = 'true';
   try {
-    for (const path of ['/signup?returnUrl=%2Finvites%2Fabc', '/de/signup?returnUrl=%2Finvites%2Fabc']) {
+    for (const [path, localePath] of [
+      ['/signup?returnUrl=%2Finvites%2Fabc', '/ko/signup?returnUrl=%2Finvites%2Fabc'],
+      ['/de/signup?returnUrl=%2Finvites%2Fabc', '/de/signup?returnUrl=%2Finvites%2Fabc'],
+    ] as const) {
       const response = await middleware(new NextRequest(`http://localhost:3000${path}`));
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe('http://localhost:3000/auth?returnUrl=%2Finvites%2Fabc');
+      expect(response.headers.get('location')).toBeNull();
+      const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
+      expect(`${rewrite.pathname}${rewrite.search}`).toBe(localePath);
     }
   } finally {
     if (previous === undefined) delete process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE;
@@ -118,31 +123,34 @@ test('a public page with a trailing slash redirects to the spelling without it',
   }
 });
 
-// /slack and /teams are marketing pages AND app prefixes: the auth flows
+// /slack and /teams are marketing pages AND app prefixes: the flows
 // under them (/cli/authorize, /slack/install, /slack/login/<token>,
-// /teams/install, /teams/login/<token>) must stay signed-in only. The pages
-// match the exact path; nothing under it becomes public.
-test('surface pages are public, and the auth flows that share their slug are not', async () => {
+// /teams/install, /teams/login/<token>) are app pages, not marketing pages.
+// The pages match the exact path; nothing under it becomes public — but with
+// no sign-in any more, the flows render in the default locale like any other
+// app page instead of bouncing to a sign-in page.
+test('surface pages are public, and the flows that share their slug render in the default locale', async () => {
   for (const path of ['/desktop', '/mobile', '/slack', '/teams', '/de/slack', '/de/teams']) {
     const response = await middleware(new NextRequest(`http://localhost:3000${path}`));
-    expect(response.headers.get('x-middleware-rewrite')).toContain(path.startsWith('/de') ? path : `/en${path}`);
+    expect(response.headers.get('x-middleware-rewrite')).toContain(path.startsWith('/de') ? path : `/ko${path}`);
   }
   for (const path of ['/cli/authorize', '/slack/install', '/slack/login/tok', '/teams/install', '/teams/login/tok', '/discord/install']) {
     const response = await middleware(new NextRequest(`https://dev.kortix.com${path}`));
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      `https://dev.kortix.com/auth?redirect=${encodeURIComponent(path)}`,
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('x-middleware-rewrite')).toBe(
+      `https://dev.kortix.com/ko${path}`,
     );
   }
 });
 
-// The scroll stories are campaign pages: an ad click from a signed-out visitor
-// must render the story, never bounce to /auth. A self-host with the landing
+// The scroll stories are campaign pages: an ad click from a visitor
+// must render the story. A self-host with the landing
 // page off does not serve them.
 test('scroll stories are public, and a self-host without the landing page does not serve them', async () => {
   const response = await middleware(new NextRequest('http://localhost:3000/stories/go-home?utm_source=x'));
   expect(response.status).toBe(200);
-  expect(response.headers.get('x-middleware-rewrite')).toContain('/en/stories/go-home');
+  expect(response.headers.get('x-middleware-rewrite')).toContain('/ko/stories/go-home');
 
   const previous = process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE;
   process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE = 'true';

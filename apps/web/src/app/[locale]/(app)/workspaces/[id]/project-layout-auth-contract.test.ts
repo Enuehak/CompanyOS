@@ -7,15 +7,15 @@ const LAYOUT = resolve(WEB_ROOT, 'src/app/[locale]/(app)/workspaces/[id]/layout.
 const MIDDLEWARE = resolve(WEB_ROOT, 'src/middleware.ts');
 
 /**
- * The project layout deliberately does NOT verify the session: middleware
- * already did, and doing it again cost a second GoTrue round-trip on every
- * project switch and hard load.
+ * The project layout deliberately does NOT verify the session: there is no
+ * sign-in any more — the app runs as the single fixed owner — so there is no
+ * session to verify and no auth gate in the middleware at all.
  *
- * That is only safe while middleware default-denies `/workspaces`. Middleware has
- * TWO route lists that skip its auth gate — `PUBLIC_ROUTES` and the adjacent
- * `STATIC_PUBLIC_ROUTES` — so both are pinned here. Adding `/workspaces` to
- * either fails this suite loudly instead of silently rendering the project
- * shell to a signed-out visitor.
+ * What still matters is the public-route split: PUBLIC_ROUTES and the adjacent
+ * STATIC_PUBLIC_ROUTES skip the maintenance-mode takeover (and the
+ * landing-disabled redirect), so adding `/workspaces` to either would let a
+ * maintenance lockdown leave the project shell reachable. Both lists are
+ * pinned here so that fails loudly instead of silently.
  */
 describe('project layout auth contract', () => {
   test('middleware does not treat /workspaces as a public route', () => {
@@ -41,12 +41,11 @@ describe('project layout auth contract', () => {
     const staticPublicRoutesStart = source.indexOf('const STATIC_PUBLIC_ROUTES');
     const markdownNegotiationRoutesStart = source.indexOf('const MARKDOWN_NEGOTIATION_ROUTES');
 
-    // STATIC_PUBLIC_ROUTES is a second, semantically identical auth-skipping
-    // list sitting directly below PUBLIC_ROUTES (middleware.ts ~102-105):
-    // routes.some(pathname === route) short-circuits to NextResponse.next()
-    // before any Supabase client is created. It is also the more likely place
-    // a future author adds a route, since it is the adjacent list. Same
-    // marker guard as above, for the same reason.
+    // STATIC_PUBLIC_ROUTES is a second, semantically identical public list
+    // sitting directly below PUBLIC_ROUTES: routes.some(pathname === route)
+    // short-circuits to the locale rewrite before the maintenance gate. It
+    // is also the more likely place a future author adds a route, since it
+    // is the adjacent list. Same marker guard as above, for the same reason.
     expect(staticPublicRoutesStart).toBeGreaterThan(-1);
     expect(markdownNegotiationRoutesStart).toBeGreaterThan(-1);
 
@@ -59,11 +58,12 @@ describe('project layout auth contract', () => {
     expect(staticPublicRoutes).not.toMatch(/'\/(?:workspaces|projects)'/);
   });
 
-  test('middleware still redirects unauthenticated non-public traffic to /auth', () => {
+  test('middleware has no auth gate — a non-public route renders in the request locale', () => {
     const source = readFileSync(MIDDLEWARE, 'utf8');
 
-    expect(source).toContain('if (authError || !user)');
-    expect(source).toContain("url.pathname = '/auth'");
+    expect(source).not.toContain("url.pathname = '/auth'");
+    expect(source).not.toContain('if (authError || !user)');
+    expect(source).toContain('There is no auth gate');
   });
 
   test('the project layout does not create a Supabase server client', () => {

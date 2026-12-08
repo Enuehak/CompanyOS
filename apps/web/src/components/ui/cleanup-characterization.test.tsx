@@ -1,4 +1,3 @@
-import { OtpVerification } from '@/features/auth/phone-verification/otp-verification';
 import { fullDate, STATUS_META } from '@/lib/kortix/task-meta';
 import { beforeEach, expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -24,16 +23,6 @@ test('both arc shapes retain geometry and tones', () => {
     expect(html).toContain(`height="${100 * cfg.ratio}"`);
     expect(html).toContain('#B9B9B9');
   }
-});
-
-test('OTP idle and challenged states retain their available actions', () => {
-  const props = { onVerify: async () => {}, onResend: async () => {}, onSendCode: async () => {}, onRemovePhone: async () => {} };
-  const idle = renderToStaticMarkup(<OtpVerification {...props} />);
-  const challenged = renderToStaticMarkup(<OtpVerification {...props} challengeId="synthetic-challenge" />);
-  expect(idle).toContain('Send Verification Code');
-  expect(idle).toContain('Remove Phone Number');
-  expect(challenged).toContain('Verify Code');
-  expect(challenged).not.toContain('Remove Phone Number');
 });
 
 test('retained task presentation keeps ordered statuses and nullable dates', () => {

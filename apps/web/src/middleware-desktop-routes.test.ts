@@ -55,7 +55,7 @@ describe('desktop route allowlist', () => {
     expect(webRoutes.filter((route) => !shellList.includes(`'${route}'`))).toEqual([]);
   });
 
-  test('/workspaces is NOT public — it requires authentication', () => {
+  test('/workspaces is NOT public — maintenance mode still takes it over', () => {
     const publicList = source.slice(
       source.indexOf('const PUBLIC_ROUTES'),
       source.indexOf('const DESKTOP_ALLOWED_ROUTES'),
@@ -72,23 +72,24 @@ describe('desktop site root', () => {
       }),
     );
 
-  // The shell launches at `/`. It must reach the identity-aware `/` redirect
-  // (the remembered project for a signed-in user, as on web), not the
-  // identity-blind gate bounce. Signed out, both end at the landing door.
+  // The shell launches at `/`. It must reach the `/` redirect (the landing
+  // door, or the remembered project), not the marketing site. There is no
+  // sign-in any more — the app runs as the single fixed owner — so the door
+  // is the same for every visitor.
   // An installed shell loads only its own app paths (/projects, not
   // /workspaces): the door is /projects/start, served from /workspaces/start
   // (src/lib/workspace-redirects.ts).
-  test('a signed-out desktop `/` lands on the door, never the list or marketing', async () => {
+  test('a desktop `/` lands on the door, never the list or marketing', async () => {
     const response = await middleware(desktopRequest('/'));
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe('https://dev.kortix.com/projects/start');
   });
 
-  test('desktop `/` passes the gate to the remembered-project redirect', () => {
+  test('desktop `/` passes the gate to the landing-door redirect', () => {
     const gate = source.slice(source.indexOf("includes('KortixDesktop')) {"));
     expect(gate.slice(0, gate.indexOf('if (!isAllowed)'))).toContain("pathname === '/' ||");
     expect(source).toContain(
-      "if (pathname === '/' && user) {\n    return finalizeEnvironmentAccess(\n      redirectPreservingSession(new URL(defaultLandingPath",
+      "if (pathname === '/') {\n    return finalizeEnvironmentAccess(\n      NextResponse.redirect(new URL(defaultLandingPath",
     );
   });
 

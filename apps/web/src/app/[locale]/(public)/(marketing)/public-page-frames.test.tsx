@@ -49,7 +49,6 @@ mock.module('@/lib/use-cases-source', () => ({
 
 // bun hoists static imports above the mocks, so every page loads dynamically.
 const Home = (await import('./(home)/page')).default;
-const PricingPage = (await import('./pricing/page')).default;
 const SecurityPage = (await import('./security/page')).default;
 const DesktopPage = (await import('./desktop/page')).default;
 
@@ -74,7 +73,6 @@ const MAIN_FRAME = 'bg-background max-w-[1440px] mx-auto relative w-full';
 describe('full marketing pages render in the landing frame', () => {
   for (const [name, Page] of [
     ['home', Home],
-    ['pricing', PricingPage],
     ['security', SecurityPage],
     ['desktop', DesktopPage],
   ] as const) {
@@ -98,36 +96,6 @@ describe('full marketing pages render in the landing frame', () => {
     });
   }
 
-  test('pricing keeps the plan columns, compare table and section headings', () => {
-    const document = dom(renderToStaticMarkup(<PricingPage />));
-    // The three plans land in three columns inside the plans band.
-    expect(
-      [...document.querySelectorAll('#plans div, #plans ul')].some((node) =>
-        node.className.replace(/\s+/g, ' ').includes('lg:grid-cols-3'),
-      ),
-    ).toBe(true);
-    // The compare table keeps its four columns (label + three plans).
-    expect(document.querySelectorAll('#compare thead th').length).toBe(4);
-    // The agent-hours split keeps its 7/5 grid.
-    expect(
-      [...document.querySelectorAll('#agent-hours div')].some((node) =>
-        node.className.replace(/\s+/g, ' ').includes('lg:grid-cols-12'),
-      ),
-    ).toBe(true);
-    // The section headings stay two-tone h2s with a muted second line, and
-    // every band keeps the padded inner measure the kit Band paints.
-    expect(document.querySelectorAll('h2').length).toBeGreaterThanOrEqual(4);
-    for (const band of [
-      ...document.querySelectorAll(
-        '#plans .kx-rail-fade, #agent-hours .kx-rail-fade, #models .kx-rail-fade, #compare .kx-rail-fade',
-      ),
-    ]) {
-      const classes = tokens(band).split(' ');
-      expect(classes).toContain('px-4');
-      expect(classes).toContain('lg:px-17');
-    }
-  });
-
   test('security keeps the four-pillar grid, the enforcement table and the dark trust band', () => {
     const document = dom(renderToStaticMarkup(<SecurityPage />));
     expect(document.querySelectorAll('#pillars h3').length).toBe(4);
@@ -145,25 +113,4 @@ describe('full marketing pages render in the landing frame', () => {
     const document = dom(renderToStaticMarkup(<DesktopPage />));
     expect(document.querySelectorAll('main section').length).toBeGreaterThanOrEqual(4);
   });
-});
-
-test('pricing puts computer billing in the existing hours section and FAQ', () => {
-  const document = dom(renderToStaticMarkup(<PricingPage />));
-  const hours = document.querySelector('#agent-hours');
-  expect(hours?.textContent).toContain('Each session, including connector tasks');
-  expect(document.querySelector('#plans')?.textContent).not.toContain('How billing works');
-  expect(document.querySelector('#computer')?.textContent).toContain('3 computers × 1 hour');
-});
-
-test('pricing model cards and FAQ distinguish provider bills, fee waivers, and compute', () => {
-  const document = dom(renderToStaticMarkup(<PricingPage />));
-  const text = document.body.textContent ?? '';
-  expect(text).toContain('Your provider bills model usage directly');
-  expect(text).toContain('$1,000 of list-price usage per UTC calendar month');
-  expect(text).toContain('5% per request from credits');
-  expect(text).toContain('Licensed Enterprise or account overrides can waive this fee');
-  expect(text).toContain('provider\'s base price plus a 5.5% platform fee');
-  expect(text).toContain('without a Kortix model-call charge');
-  expect(text).toContain('Running computer and storage charges still apply');
-  expect(text).not.toContain('no credits are spent');
 });
