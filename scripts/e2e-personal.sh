@@ -63,6 +63,20 @@ echo "== pnpm install =="
 pnpm install
 
 echo "== build web =="
+# The web build validates its runtime env at import time (`src/lib/env-schema.ts`),
+# and a prerendered route (`/llms-full.txt`) fails the WHOLE build without
+# SUPABASE_URL and BACKEND_URL. The artifact build (21-build-web-artifact.yml)
+# exports the same placeholders; this script has to as well, or the static
+# stage fails before it proves anything about the app.
+export NEXT_PUBLIC_BACKEND_URL="${NEXT_PUBLIC_BACKEND_URL:-http://localhost:8008/v1}"
+export BACKEND_URL="${BACKEND_URL:-http://localhost:8008/v1}"
+export NEXT_PUBLIC_SUPABASE_URL="${NEXT_PUBLIC_SUPABASE_URL:-https://placeholder.supabase.co}"
+export SUPABASE_URL="${SUPABASE_URL:-https://placeholder.supabase.co}"
+export NEXT_PUBLIC_SUPABASE_ANON_KEY="${NEXT_PUBLIC_SUPABASE_ANON_KEY:-local-build-placeholder-anon-key}"
+export SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-local-build-placeholder-anon-key}"
+export NEXT_PUBLIC_APP_URL="${NEXT_PUBLIC_APP_URL:-http://localhost:3000}"
+export NEXT_PUBLIC_URL="${NEXT_PUBLIC_URL:-http://localhost:3000}"
+export NEXT_PUBLIC_BILLING_ENABLED="${NEXT_PUBLIC_BILLING_ENABLED:-false}"
 pnpm --filter Kortix-Computer-Frontend build
 
 echo "== typecheck api + gateway =="
