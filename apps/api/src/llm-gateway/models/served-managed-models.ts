@@ -20,7 +20,12 @@ export function servedManagedModels(): readonly ManagedModel[] {
  * directly, which is only what the operator asked for.
  */
 export function platformDefaultModelId(): string {
-  return resolvePlatformDefaultModelId(config.LLM_GATEWAY_DEFAULT_MODEL ?? '', servedManagedModels());
+  // Built-in AI wins when set: one knob names the model this deployment answers
+  // with, and it is a `provider/model` ref (a BYOK ref) so it resolves from the
+  // operator's env key with no Platinum key. Unset: the operator's own
+  // `LLM_GATEWAY_DEFAULT_MODEL`.
+  const configured = (config.BUILTIN_AI_MODEL ?? '').trim() || (config.LLM_GATEWAY_DEFAULT_MODEL ?? '');
+  return resolvePlatformDefaultModelId(configured, servedManagedModels());
 }
 
 /** The platform vision model: the configured one when served, else the automatic choice among served models that read images. */

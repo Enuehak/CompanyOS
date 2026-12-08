@@ -38,9 +38,30 @@
 | `GOOGLE_API_KEY` | Gemini 키의 또 다른 이름. 같은 계열로 취급된다. |
 | `GROQ_API_KEY` | Groq 키 (선택). |
 | `OPENROUTER_API_KEY` | OpenRouter 키 (선택). |
-| `OPENAI_API_KEY` | OpenAI 키 (선택). |
+| `OPENAI_API_KEY` | OpenAI 키 (선택). 2026-12-09부터 게이트웨이가 다른 키와 같이 읽는다. |
+| `ANTHROPIC_API_KEY` | Anthropic 키 (선택). |
+| `XAI_API_KEY` | xAI(Grok) 키 (선택). |
+| `MISTRAL_API_KEY` | Mistral 키 (선택). |
 | `DEEPINFRA_API_KEY` | DeepInfra 키 (선택). |
 | `COHERE_API_KEY` | Cohere 키 (선택). |
+| `BUILTIN_AI_API_KEY` | 내장 AI 엔드포인트 키. OpenAI 호환 엔드포인트의 키 이름(`OPENAI_API_KEY`)으로도 쓰인다. |
+| `BUILTIN_AI_BASE_URL` | 내장 AI 엔드포인트 주소(예: 사내 게이트웨이·vLLM). 설정하면 OpenAI 호환 호출이 공용 API 대신 이 주소로 간다(`llm-gateway/models/provider-registry.ts`). |
+| `BUILTIN_AI_MODEL` | 내장 AI 기본 모델(`provider/model`). 설정하면 `LLM_GATEWAY_DEFAULT_MODEL`을 덮어쓴다(개인용 기본 모델). |
+
+## 아무 LLM 키 하나로 바로 쓰기 (2026-12-09)
+
+`PLATINUM_API_KEY` 없이 동작한다. 위 키 중 **하나**와 그 제공자의
+모델 이름만 있으면 게이트웨이가 그 키로 호출한다.
+
+- Gemini 키만 있으면 아무것도 더 설정하지 않아도 된다
+  (`LLM_GATEWAY_DEFAULT_MODEL` 기본값이 `google/gemini-2.5-flash`).
+- 다른 제공자 키만 있으면 모델을 그 제공자로 맞춘다:
+  `LLM_GATEWAY_DEFAULT_MODEL=openai/gpt-4.1-mini`, `groq/…`,
+  `anthropic/claude-sonnet-4-5` 등. 또는 `BUILTIN_AI_MODEL`로 같은 일을 한다.
+- 키는 DB 시크릿(Models 화면)이 먼저고, DB에 없을 때 환경변수를 쓴다
+  (`gateway-keys.ts`). 환경변수 키는 배포 전체에 적용된다.
+- 기본 모델의 제공자에 키가 없으면 게이트웨이는 `provider_not_connected`로
+  거절하고 그 제공자 이름을 밝힌다. 조용히 다른 유료 경로로 넘어가지 않는다.
 
 ## 기존 필수값 (상류 스키마 유지)
 

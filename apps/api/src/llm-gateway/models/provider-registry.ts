@@ -1,5 +1,6 @@
 import { type ProviderKind, providerKindForNpm } from '@kortix/llm-gateway';
 import { type Catalog, primaryAuthEnvVars } from '@kortix/llm-catalog';
+import { config } from '../../config';
 import { runtimeModelCatalog } from './runtime-catalog';
 
 const BASE_URL_FALLBACKS: Record<string, string> = {
@@ -114,6 +115,16 @@ export function resolveCatalogUpstream(
   // env var with another reads its own name (providerAuthRequirement).
   const envVar = primaryAuthEnvVars(provider)[0];
   if (!baseUrl || !envVar) return null;
+
+  // Built-in AI endpoint: an operator who points this deployment at their own
+  // OpenAI-compatible endpoint (a proxy, an on-prem gateway, vLLM) sends every
+  // OpenAI-compatible provider there instead of the public API. The key name
+  // is unchanged — the endpoint serves the same protocol under the provider's
+  // own key name (`BUILTIN_AI_API_KEY` connects it in gateway-keys.ts).
+  const builtinBaseUrl = (config.BUILTIN_AI_BASE_URL ?? '').trim();
+  if (builtinBaseUrl && (kind === 'openai-compat' || kind === 'openai-responses')) {
+    return { baseUrl: builtinBaseUrl, envVar, kind, npm };
+  }
 
   return { baseUrl, envVar, kind, npm };
 }

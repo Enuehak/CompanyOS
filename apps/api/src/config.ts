@@ -504,6 +504,10 @@ const envSchema = z.object({
   TAVILY_API_KEY: optStr,
   SERPER_API_URL: optUrl('https://google.serper.dev'),
   SERPER_API_KEY: optStr,
+  // The rest of the search chain (router/routes/proxy/web-fallback.ts): Exa and
+  // Brave when their key is set, then DuckDuckGo and Wikipedia, which need none.
+  EXA_API_KEY: optStr,
+  BRAVE_API_KEY: optStr,
   // Staan (European Perspective SAS, OVHcloud France): web search for accounts
   // with the EU data boundary on (router/routes/proxy/eu-boundary.ts). Unset:
   // their web search answers 403 data_boundary.
@@ -740,6 +744,16 @@ const envSchema = z.object({
   // gateway stays internal and sandboxes reach it via the API's public origin.
   LLM_GATEWAY_PROXY_TARGET: optStr,
   OPENAI_API_KEY: optStr,
+  ANTHROPIC_API_KEY: optStr,
+  XAI_API_KEY: optStr,
+  MISTRAL_API_KEY: optStr,
+  // Built-in AI: this deployment's own OpenAI-compatible endpoint (a gateway,
+  // an on-prem vLLM, a proxy). `BUILTIN_AI_MODEL` is a `provider/model` ref and
+  // wins over `LLM_GATEWAY_DEFAULT_MODEL`; `BUILTIN_AI_API_KEY` connects it and
+  // `BUILTIN_AI_BASE_URL` says where it lives. Unset: nothing changes.
+  BUILTIN_AI_API_KEY: optStr,
+  BUILTIN_AI_BASE_URL: optStr,
+  BUILTIN_AI_MODEL: optStr,
   // Operator-supplied free BYOK keys (self-host). The gateway reads these
   // through config only when no DB secret exists for the same name
   // (llm-gateway/credentials/gateway-keys.ts); `process.env` is never read

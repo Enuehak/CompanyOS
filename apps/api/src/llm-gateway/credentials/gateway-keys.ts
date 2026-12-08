@@ -55,16 +55,26 @@ export interface GatewayKeyScope {
   legacyPersonalUserId?: string | null;
 }
 
-/** Operator env values for the five free BYOK keys, read through `config`. */
+/** Operator env values for the free BYOK keys, read through `config`. */
 function operatorEnvValues(): Record<string, string> {
   return {
     GOOGLE_GENERATIVE_AI_API_KEY: config.GOOGLE_GENERATIVE_AI_API_KEY,
     GOOGLE_API_KEY: config.GOOGLE_API_KEY,
     GEMINI_API_KEY: config.GEMINI_API_KEY,
+    // A self-host with any ONE of these keys serves that provider with no DB
+    // secret and no Platinum key. The platform default model
+    // (`LLM_GATEWAY_DEFAULT_MODEL`, or `BUILTIN_AI_MODEL`) names which one a
+    // deployment actually answers with; a default whose provider has no key
+    // refuses with `provider_not_connected` and names it.
+    OPENAI_API_KEY: config.OPENAI_API_KEY,
+    ANTHROPIC_API_KEY: config.ANTHROPIC_API_KEY,
+    XAI_API_KEY: config.XAI_API_KEY,
+    MISTRAL_API_KEY: config.MISTRAL_API_KEY,
     GROQ_API_KEY: config.GROQ_API_KEY,
     OPENROUTER_API_KEY: config.OPENROUTER_API_KEY,
     DEEPINFRA_API_KEY: config.DEEPINFRA_API_KEY,
     COHERE_API_KEY: config.COHERE_API_KEY,
+    BUILTIN_AI_API_KEY: config.BUILTIN_AI_API_KEY,
   };
 }
 
@@ -75,6 +85,10 @@ function operatorEnvValues(): Record<string, string> {
  */
 const OPERATOR_ENV_KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   GOOGLE_GENERATIVE_AI_API_KEY: ['GOOGLE_GENERATIVE_AI_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY'],
+  OPENAI_API_KEY: ['OPENAI_API_KEY', 'BUILTIN_AI_API_KEY'],
+  ANTHROPIC_API_KEY: ['ANTHROPIC_API_KEY'],
+  XAI_API_KEY: ['XAI_API_KEY'],
+  MISTRAL_API_KEY: ['MISTRAL_API_KEY'],
   GROQ_API_KEY: ['GROQ_API_KEY'],
   OPENROUTER_API_KEY: ['OPENROUTER_API_KEY'],
   DEEPINFRA_API_KEY: ['DEEPINFRA_API_KEY'],
