@@ -3,6 +3,8 @@ name: 14-docker-build-gateway
 # Builds the LLM gateway image (apps/llm-gateway/Dockerfile) with Buildx.
 # Slice 14 of the phase2 workflow set (personal/no-auth fork).
 # No push: the image is built for validation only.
+# Runs on ubuntu-latest: docker/setup-buildx-action fails on windows-latest
+# ("Setup Docker Buildx" failed; the build step never ran).
 # The gateway Dockerfile builds from the repo root with a synthetic Bun
 # workspace; no host build step is needed before the docker build.
 
@@ -19,7 +21,7 @@ permissions:
 jobs:
   docker-build-gateway:
     name: docker-build-gateway
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
