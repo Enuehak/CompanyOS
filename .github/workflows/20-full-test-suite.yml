@@ -1,9 +1,15 @@
 name: 20 Full test suite
 
-# 전체 테스트 스위트 (pnpm test).
-# 주의: 전체 스위트는 램·시간이 많이 든다. 램이 넉넉한 러너에서 돌릴 것.
-# 로컬 VM이나 작은 러너에서는 실행하지 않는다.
-# 루트 test 스크립트가 bun을 쓰므로 setup-bun도 함께 설치한다.
+# 전체 테스트 스위트 (pnpm test = core 모드: flows + db-suites + runner unit +
+# route coverage + worktree unit + sdk + package quality; 브라우저 제외).
+# 이 명령은 로컬 Supabase를 띄우므로 Docker(Linux 컨테이너)가 필요하다.
+# 상류 tests.yml과 같은 ubuntu-24.04에서만 돌린다. windows-latest에서는
+# `supabase start`가 Linux 이미지를 띄우지 못해 설정 단계에서 죽는다
+# (2차 run 48049339363: 테스트 단계가 55초 만에 실패, 어떤 레인도 끝내지
+# 못함). 램이 넉넉한 러너에서 돌릴 것. 로컬 VM이나 작은 러너에서는 실행하지
+# 않는다.
+# 루트 test 스크립트가 bun을 쓰므로 setup-bun도 함께 설치한다. bun은
+# tests.yml과 같은 1.4.4로 고정한다 (local.ts가 그 핀을 읽어 경고한다).
 
 on:
   push:
@@ -17,8 +23,13 @@ permissions:
 
 jobs:
   full-test-suite:
-    runs-on: windows-latest
-    timeout-minutes: 360
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: "1"
+      # 상류 tests.yml과 동일: supabase CLI가 storage 이미지를 public.ecr.aws
+      # 에서 받으면 러너 IP 공유 데이터 쿼터에 걸려 `supabase start`가 죽는다.
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,6 +41,20 @@ jobs:
           node-version: 22
           cache: pnpm
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - run: pnpm install --frozen-lockfile
       - name: Run full test suite
         run: pnpm test
+      - name: Show lane summary on failure
+        if: failure()
+        run: |
+          echo "--- lane results ---"
+          cat tests/test-results/local/benchmark-*.json 2>/dev/null || echo "no benchmark file: the suite died during setup (before any lane finished)"
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-test-suite-results
+          path: tests/test-results/local/
+          if-no-files-found: ignore
