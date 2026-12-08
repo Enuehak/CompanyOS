@@ -47,10 +47,10 @@ services:
     command: ["bun", "/app/packages/db/scripts/migrate.ts", "bootstrap"]
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@supabase-db:5432/postgres
+    # No supabase-auth here: the fork removed the GoTrue service
+    # (login removal), so the only gate is a healthy Postgres.
     depends_on:
       supabase-db:
-        condition: service_healthy
-      supabase-auth:
         condition: service_healthy
     restart: "no"
 

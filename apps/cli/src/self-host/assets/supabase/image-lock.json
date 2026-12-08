@@ -7,7 +7,6 @@
     "kong/kong:3.9.1": "sha256:6addf50e6bd8d578314cb9ce4f2d2d1e3781d2edecef59f707e00c6e05d384f5",
     "postgrest/postgrest:v14.12": "sha256:54000f24847d01a2c2302e0041cf0618b875c57fb48507d743cfa9aaa50bf43c",
     "supabase/edge-runtime:v1.74.0": "sha256:2781daf92394db91f7e94129cc3d04ec474ad16a8fe64b3fbeef6e7d557ab120",
-    "supabase/gotrue:v2.189.0": "sha256:385184459f57569c54c25209f51f3b2be99ddd7c4ce9e3555b5d3eea8447b7cf",
     "supabase/logflare:1.43.1": "sha256:a0c4323d57ada22270d740796cbd2c353cd5c627479dff075c0f0bbb3fa5e5b0",
     "supabase/postgres-meta:v0.96.6": "sha256:a84cc713585eea7b401e4a2561ec4a1e48c87083d1c7ecb4502f204bb4391300",
     "supabase/postgres:17.6.1.136": "sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00",

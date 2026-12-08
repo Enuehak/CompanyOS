@@ -1,8 +1,21 @@
 name: 11-compose-validate
 
-# Validates the self-host docker compose files shipped in the CLI assets.
+# Validates the self-host docker compose stack the CLI actually ships.
 # Slice 11 of the phase2 workflow set (personal/no-auth fork).
 # Runs `docker compose config -q` only — no images are built or pulled.
+#
+# The asset files are render-time fragments, not valid standalone Compose
+# files: kortix-compose.yml references the supabase-* services, which only
+# exist after renderFullDockerCompose() renames the upstream services and
+# merges the three files, and every file interpolates ${...} keys that only
+# exist in a self-host instance's .env. Validating a raw asset fails on the
+# first undefined service (compose-validate run 48043318869:
+# `service "caddy" depends on undefined service "supabase-kong"`).
+# So this job renders the merged stack with the CLI's own renderer (bun)
+# and validates the rendered output, in the shapes the CLI can produce
+# (laptop default, domain, tunnel, domain+tunnel). The .env below holds
+# dummy values only — interpolation needs non-empty images, ports and
+# paths for schema validation; nothing here is a real credential.
 
 on:
   push:
@@ -32,14 +45,99 @@ jobs:
         with:
           version: 8.11.0
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Validate kortix compose file
-        run: docker compose -f apps/cli/src/self-host/assets/kortix-compose.yml config -q
+      - name: Render full compose files
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/compose-validate"
+          bun -e "import { renderFullDockerCompose } from './apps/cli/src/self-host/compose-assets.ts'; import { writeFileSync } from 'node:fs'; const dir = process.env.RUNNER_TEMP + '/compose-validate'; for (const [name, options] of [['default', {}], ['domain', { domainConfigured: true }], ['tunnel', { tunnelConfigured: true }], ['domain-tunnel', { domainConfigured: true, tunnelConfigured: true }]]) { writeFileSync(dir + '/' + name + '.yml', renderFullDockerCompose('kortix-validate', options)); }"
+          cat > "$RUNNER_TEMP/compose-validate/.env" <<'EOF'
+          FRONTEND_IMAGE=validate/frontend:dev
+          API_IMAGE=validate/api:dev
+          GATEWAY_IMAGE=validate/gateway:dev
+          FRONTEND_PORT=3000
+          API_PORT=8008
+          SUPABASE_PORT=8000
+          POSTGRES_PORT=5432
+          POOLER_PORT=6543
+          SUPABASE_POSTGRES_INTERNAL_PORT=5432
+          KONG_HTTP_PORT=8000
+          KONG_HTTPS_PORT=8443
+          POOLER_PROXY_PORT_TRANSACTION=6543
+          KORTIX_INSTANCE_DIR=/tmp/kortix-validate
+          DOCKER_SOCKET_LOCATION=/var/run/docker.sock
+          POSTGRES_HOST=supabase-db
+          POSTGRES_DB=postgres
+          POSTGRES_PASSWORD=dummy-password
+          JWT_SECRET=dummy-secret
+          JWT_JWKS=dummy-jwks
+          JWT_EXPIRY=3600
+          ANON_KEY=dummy-anon-key
+          SERVICE_ROLE_KEY=dummy-service-key
+          SUPABASE_PUBLIC_URL=http://localhost:8000
+          SUPABASE_ANON_KEY=dummy-anon-key
+          SUPABASE_SERVICE_ROLE_KEY=dummy-service-key
+          SUPABASE_SECRET_KEY=dummy-secret-key
+          SUPABASE_PUBLISHABLE_KEY=dummy-publishable-key
+          PUBLIC_URL=http://localhost:3000
+          API_PUBLIC_URL=http://localhost:8008
+          KORTIX_URL=http://localhost:8008
+          ALLOWED_SANDBOX_PROVIDERS=dummy
+          CAPTURE_STORE_ROOT_USER=dummy-user
+          CAPTURE_STORE_ROOT_PASSWORD=dummy-password
+          GATEWAY_INTERNAL_TOKEN=dummy-token
+          OPENROUTER_API_KEY=dummy-key
+          OPENAI_API_KEY=dummy-key
+          SECRET_KEY_BASE=dummy-secret
+          VAULT_ENC_KEY=dummy-key
+          PG_META_CRYPTO_KEY=dummy-key
+          PGRST_DB_SCHEMAS=public,storage,graphql_public
+          LOGFLARE_PUBLIC_ACCESS_TOKEN=dummy-token
+          LOGFLARE_PRIVATE_ACCESS_TOKEN=dummy-token
+          STUDIO_DEFAULT_PROJECT=dummy-project
+          STUDIO_DEFAULT_ORGANIZATION=dummy-org
+          STORAGE_TENANT_ID=dummy-tenant
+          S3_PROTOCOL_ACCESS_KEY_ID=dummy-key-id
+          S3_PROTOCOL_ACCESS_KEY_SECRET=dummy-key-secret
+          REGION=us-east-1
+          POOLER_TENANT_ID=dummy-tenant
+          POOLER_MAX_CLIENT_CONN=100
+          POOLER_DEFAULT_POOL_SIZE=20
+          POOLER_DB_POOL_SIZE=20
+          DASHBOARD_USERNAME=dummy-user
+          DASHBOARD_PASSWORD=dummy-password
+          GLOBAL_S3_BUCKET=dummy-bucket
+          GOOGLE_PROJECT_ID=dummy-project
+          GOOGLE_PROJECT_NUMBER=dummy-number
+          KORTIX_PUBLIC_BILLING_ENABLED=false
+          KORTIX_PUBLIC_CONNECTORS_ENABLED=false
+          KORTIX_PUBLIC_RESTRICT_ACCOUNT_CREATION=false
+          KORTIX_PUBLIC_DISABLE_LANDING_PAGE=false
+          KORTIX_PUBLIC_AUTH_METHODS=password
+          KORTIX_AUTO_UPDATE=0
+          KORTIX_DOMAIN=dummy.invalid
+          KORTIX_API_DOMAIN=dummy.invalid
+          KORTIX_ACME_EMAIL=dummy@dummy.invalid
+          KORTIX_APPS_BASE_DOMAIN=dummy.invalid
+          KORTIX_PREVIEW_BASE_DOMAIN=dummy.invalid
+          FUNCTIONS_VERIFY_JWT=false
+          IMGPROXY_AUTO_WEBP=false
+          GOTRUE_HOOK_SEND_EMAIL_ENABLED=false
+          GOTRUE_HOOK_SEND_EMAIL_URI=dummy-uri
+          AUTH_EMAIL_HOOK_SECRET=dummy-secret
+          EOF
 
-      - name: Validate supabase compose file
-        run: docker compose -f apps/cli/src/self-host/assets/supabase/docker-compose.yml config -q
-
-      - name: Validate supabase logs compose file
-        run: docker compose -f apps/cli/src/self-host/assets/supabase/docker-compose.logs.yml config -q
+      - name: Validate rendered compose files
+        shell: bash
+        run: |
+          for f in "$RUNNER_TEMP"/compose-validate/*.yml; do
+            echo "Validating $f"
+            docker compose -f "$f" config -q
+          done
