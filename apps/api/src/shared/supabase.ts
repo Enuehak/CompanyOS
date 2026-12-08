@@ -10,6 +10,12 @@ let client: SupabaseClient | null = null;
  * for session verification anymore: there is no user login in this fork.
  * Credit movements do not use it: billing/wallet calls the wallet SQL
  * functions over DATABASE_URL.
+ *
+ * When ACCESS_TOKEN is set, every request carries it as an `access_token`
+ * cookie so the self-host Kong gate (pre-function in kong.yml) lets the
+ * call through. Unset/empty: no cookie, same as before. The value is sent
+ * raw (not percent-encoded): Kong compares it verbatim against the env
+ * token, so an encoded value would never match.
  */
 export function getSupabase(): SupabaseClient {
   if (!client) {
@@ -19,6 +25,9 @@ export function getSupabase(): SupabaseClient {
 
     client = createClient(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
+      ...(config.ACCESS_TOKEN
+        ? { global: { headers: { Cookie: `access_token=${config.ACCESS_TOKEN}` } } }
+        : {}),
     });
   }
 
