@@ -1,0 +1,127 @@
+# Kortix web frontend (Next.js standalone) — OpenShift rootless draft
+# (NOT applied to any live cluster).
+#
+# Rules this manifest follows:
+# - Port 8080 only (the image defaults PORT=8080; no port < 1024).
+# - runAsNonRoot: true, and NO runAsUser: OpenShift's restricted SCC injects
+#   an arbitrary UID at runtime. The image must never assume uid 1001.
+# - readOnlyRootFilesystem: FALSE — deliberate, not an oversight. The
+#   entrypoint rewrites baked NEXT_PUBLIC_* placeholders in the bundle with
+#   sed -i at startup, and Next.js writes its runtime cache under .next.
+#   The image makes the whole .next tree group-root-writable (chgrp 0 +
+#   g=u), so the arbitrary UID (a member of gid 0) can write it. Do not
+#   flip this to true without first making the entrypoint rewrite
+#   unnecessary (e.g. runtime public env instead of bundle sed).
+# - NEXT_PUBLIC_* values are baked at build time and rewritten at runtime
+#   from env by the entrypoint. Set KORTIX_PUBLIC_* / NEXT_PUBLIC_* env
+#   here (or in a ConfigMap) for the runtime values.
+# - Namespace `kortix` is a placeholder. Change it at apply time.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kortix-web
+  namespace: kortix
+  labels:
+    app: kortix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kortix-web
+  template:
+    metadata:
+      labels:
+        app: kortix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # runAsUser intentionally unset: the SCC injects the UID.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: kortix/kortix-frontend:latest # REPLACE with the built image ref
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8080"
+            - name: HOSTNAME
+              value: "0.0.0.0"
+            # Runtime public URLs (the entrypoint rewrites the baked
+            # placeholders to these). Set real values at deploy time.
+            # - name: KORTIX_PUBLIC_BACKEND_URL
+            #   value: https://api.<domain>/v1
+            # - name: KORTIX_PUBLIC_APP_URL
+            #   value: https://<domain>
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            # False on purpose: entrypoint sed rewrites the bundle in place
+            # and Next.js writes its cache under .next (see header comment).
+            readOnlyRootFilesystem: false
+            runAsNonRoot: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 30
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kortix-web
+  namespace: kortix
+  labels:
+    app: kortix-web
+spec:
+  selector:
+    app: kortix-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: kortix-web
+  namespace: kortix
+  labels:
+    app: kortix-web
+spec:
+  # No host: OpenShift generates one. Set spec.host explicitly for a
+  # custom domain.
+  to:
+    kind: Service
+    name: kortix-web
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

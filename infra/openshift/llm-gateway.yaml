@@ -1,0 +1,107 @@
+# Kortix LLM gateway — OpenShift rootless draft (NOT applied to any live
+# cluster).
+#
+# Rules this manifest follows:
+# - Port 8080 only (the image defaults PORT=8080; no port < 1024).
+# - runAsNonRoot: true, and NO runAsUser: OpenShift's restricted SCC injects
+#   an arbitrary UID at runtime. The image must never assume uid 1000.
+# - readOnlyRootFilesystem: true. The gateway is stateless and writes
+#   nothing outside /tmp at runtime (emptyDir; HOME/TMPDIR point here).
+# - No Route: the gateway is internal only. The API reaches it at
+#   http://kortix-llm-gateway:8080 inside the cluster (set the API's
+#   LLM_GATEWAY_PROXY_TARGET / KORTIX_LLM_BASE_URL accordingly). Add a
+#   Route only if an external caller genuinely needs it.
+# - Namespace `kortix` is a placeholder. Change it at apply time.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kortix-llm-gateway
+  namespace: kortix
+  labels:
+    app: kortix-llm-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kortix-llm-gateway
+  template:
+    metadata:
+      labels:
+        app: kortix-llm-gateway
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # runAsUser intentionally unset: the SCC injects the UID.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: kortix/kortix-gateway:latest # REPLACE with the built image ref
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8080"
+            - name: HOME
+              value: /tmp
+            - name: TMPDIR
+              value: /tmp
+            # Gateway wiring (API URL, internal token, provider keys) comes
+            # from a Secret. Create it first; uncomment as needed.
+            # - name: KORTIX_API_URL
+            #   value: http://kortix-api:8080
+            # - name: GATEWAY_INTERNAL_TOKEN
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: kortix-gateway-secrets
+            #       key: GATEWAY_INTERNAL_TOKEN
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 30
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kortix-llm-gateway
+  namespace: kortix
+  labels:
+    app: kortix-llm-gateway
+spec:
+  selector:
+    app: kortix-llm-gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

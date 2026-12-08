@@ -82,6 +82,12 @@ RUN rm -rf /app/apps/web/node_modules && \
 # process.env for server components, which breaks local/VPS deploys.
 RUN rm -f /app/apps/web/.env /app/apps/web/.env.local /app/apps/web/.env.production /app/.env
 
+# OpenShift arbitrary UID: the entrypoint rewrites baked placeholders in the
+# bundle with sed -i and Next.js writes its runtime cache under .next, so the
+# whole .next tree must be writable through the root group (the runtime UID
+# is a member of gid 0). nextjs (1001) stays the owner; group perms carry it.
+RUN chgrp -R 0 /app/apps/web/.next && chmod -R g=u /app/apps/web/.next
+
 # Copy entrypoint script (needs to run as root for VPS URL rewriting)
 COPY apps/web/docker-entrypoint.sh /docker-entrypoint.sh
 COPY apps/web/scripts/hydrate-environment-secret.mjs /hydrate-environment-secret.mjs
@@ -89,14 +95,17 @@ RUN chmod +x /docker-entrypoint.sh
 
 # In local mode (no KORTIX_PUBLIC_URL), runs as nextjs user via CMD.
 # In VPS mode, entrypoint does sed as root, then exec's node as nextjs.
+# OpenShift runs the image as an arbitrary UID in the root group, so the
+# bundle the entrypoint rewrites in place must be group-root-writable.
+# (chgrp 0 + g=u below; the entrypoint also uses mktemp in /tmp.)
 USER nextjs
 
-EXPOSE 3000
-ENV PORT=3000
+EXPOSE 8080
+ENV PORT=8080
 ENV HOSTNAME="0.0.0.0"
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD ["node", "-e", "fetch('http://localhost:'+(process.env.PORT||3000)).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://localhost:'+(process.env.PORT||8080)).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
 
 # Use entrypoint for VPS URL rewriting support
 ENTRYPOINT ["/docker-entrypoint.sh"]

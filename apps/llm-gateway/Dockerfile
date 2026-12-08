@@ -71,13 +71,17 @@ RUN for dir in apps/llm-gateway packages/llm-gateway; do \
 
 WORKDIR /app/apps/llm-gateway
 
-# Non-root (the oven/bun image ships a 'bun' user).
+# Non-root (the oven/bun image ships a 'bun' user, uid 1000). OpenShift
+# overrides the UID at runtime with an arbitrary one; the image must not
+# assume uid 1000 — the gateway writes nothing outside /tmp at runtime.
 USER bun
 
-# Chart sets PORT from containerPort (8090); the server reads it from config.
-EXPOSE 8090
+# OpenShift: arbitrary UID, no ports < 1024. The server reads PORT from
+# config (default 8090); the image default is 8080, overridable at deploy.
+ENV PORT=8080
+EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD bun -e "fetch('http://localhost:'+(process.env.PORT||8090)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD bun -e "fetch('http://localhost:'+(process.env.PORT||8080)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["bun", "run", "src/main.ts"]

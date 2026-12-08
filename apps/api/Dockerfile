@@ -223,6 +223,10 @@ ARG KORTIX_VERSION=dev
 ARG KORTIX_COMMIT=unknown
 
 ENV NODE_ENV=production
+# OpenShift: arbitrary UID, no ports < 1024. The image listens on 8080 by
+# default; override with PORT at deploy time. Local dev keeps its own
+# PORT (8008) through config defaults and env.
+ENV PORT=8080
 ENV KORTIX_VERSION=${KORTIX_VERSION}
 ENV KORTIX_COMMIT=${KORTIX_COMMIT}
 
@@ -367,8 +371,12 @@ RUN rm -rf \
 WORKDIR /app/${SERVICE}
 
 # Pre-create the data dir and give the bun user write access before dropping privileges.
+# chgrp 0 + g=u: OpenShift runs the image as an arbitrary UID in the root group,
+# so the directory must be writable through the group, not only by uid 1000.
 RUN mkdir -p /app/${SERVICE}/.kortix-data && \
-    chown -R bun:bun /app/${SERVICE}/.kortix-data
+    chown -R bun:bun /app/${SERVICE}/.kortix-data && \
+    chgrp -R 0 /app/${SERVICE}/.kortix-data && \
+    chmod -R g=u /app/${SERVICE}/.kortix-data
 
 LABEL org.opencontainers.image.title="kortix-api" \
       org.opencontainers.image.description="Kortix API server" \
@@ -377,9 +385,11 @@ LABEL org.opencontainers.image.title="kortix-api" \
       org.opencontainers.image.vendor="Kortix"
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD ["bun", "-e", "fetch('http://localhost:'+(process.env.PORT||8000)+'/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  CMD ["bun", "-e", "fetch('http://localhost:'+(process.env.PORT||8080)+'/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-# Non-root user (bun image ships with 'bun' user)
+# Non-root user (bun image ships with 'bun' user, uid 1000). OpenShift
+# overrides the UID at runtime with an arbitrary one; the image must not
+# assume uid 1000 — writable paths are group-root-writable (see above).
 USER bun
 
 # tini is PID 1 and reaps orphaned processes; Bun as PID 1 does not. git

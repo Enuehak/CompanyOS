@@ -1,5 +1,9 @@
 # Local compose helper. Build from repo root:
 # docker compose -f scripts/compose/docker-compose.yml --profile backend up -d
+#
+# OpenShift rootless: every service listens on 8080 inside its container
+# (the images default PORT=8080) and runs as its image user. Host ports stay
+# distinct (3000/8008) so both services stay reachable locally.
 
 services:
   frontend:
@@ -11,8 +15,10 @@ services:
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL}
         NEXT_PUBLIC_BILLING_ENABLED: ${NEXT_PUBLIC_BILLING_ENABLED:-false}
+    # Host 3000 -> container 8080 (nextjs, uid 1001, set in the image).
+    user: "1001"
     ports:
-      - "3000:3000"
+      - "3000:8080"
     profiles: [frontend, all]
     restart: unless-stopped
 
@@ -22,8 +28,12 @@ services:
       dockerfile: apps/api/Dockerfile
       args:
         SERVICE: kortix-api
+    # Host 8008 -> container 8080 (bun, uid 1000, set in the image).
+    user: "1000"
+    environment:
+      PORT: "8080"
     ports:
-      - "8008:8008"
+      - "8008:8080"
     env_file:
       - path: apps/api/.env
         required: false

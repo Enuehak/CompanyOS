@@ -1,0 +1,132 @@
+# Kortix API — OpenShift rootless draft (NOT applied to any live cluster).
+#
+# Rules this manifest follows:
+# - Port 8080 only (the image defaults PORT=8080; no port < 1024).
+# - runAsNonRoot: true, and NO runAsUser: OpenShift's restricted SCC injects
+#   an arbitrary UID at runtime. The image must never assume uid 1000.
+# - readOnlyRootFilesystem: true. Writable paths are emptyDir volumes:
+#   /tmp (HOME/TMPDIR point here) and the API data dir
+#   /app/apps/api/.kortix-data (group-root-writable in the image).
+# - No Docker socket: the image ships a docker CLI, but OpenShift has no
+#   Docker daemon. Sandbox builds run on the external provider (Platinum),
+#   not DinD — verify before first deploy.
+# - Secrets/URLs come from the kortix-api-secrets Secret and the
+#   kortix-api-config ConfigMap, both created by the deployer. This file
+#   carries no secret values.
+# - Namespace `kortix` is a placeholder. Change it at apply time
+#   (kubectl apply -n <ns> -f ...). Never apply into a live namespace
+#   without review.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kortix-api
+  namespace: kortix
+  labels:
+    app: kortix-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kortix-api
+  template:
+    metadata:
+      labels:
+        app: kortix-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # runAsUser intentionally unset: the SCC injects the UID.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: kortix/kortix-api:latest # REPLACE with the built image ref
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8080"
+            - name: HOME
+              value: /tmp
+            - name: TMPDIR
+              value: /tmp
+            # App wiring (DB, Supabase, gateway token, ...) comes from env
+            # below. Create the Secret/ConfigMap first; uncomment as needed.
+            # - name: DATABASE_URL
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: kortix-api-secrets
+            #       key: DATABASE_URL
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: kortix-data
+              mountPath: /app/apps/api/.kortix-data
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            initialDelaySeconds: 40
+            periodSeconds: 30
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: kortix-data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kortix-api
+  namespace: kortix
+  labels:
+    app: kortix-api
+spec:
+  selector:
+    app: kortix-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: kortix-api
+  namespace: kortix
+  labels:
+    app: kortix-api
+spec:
+  # No host: OpenShift generates one. Set spec.host explicitly for a
+  # custom domain.
+  to:
+    kind: Service
+    name: kortix-api
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
