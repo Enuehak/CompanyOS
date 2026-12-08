@@ -17,6 +17,7 @@ import es from '../../translations/es.json';
 import fr from '../../translations/fr.json';
 import it from '../../translations/it.json';
 import ja from '../../translations/ja.json';
+import ko from '../../translations/ko.json';
 import pt from '../../translations/pt.json';
 import sr from '../../translations/sr.json';
 import zh from '../../translations/zh.json';
@@ -29,7 +30,7 @@ const srTranslator = createTranslator({
   namespace: 'hardcodedUi.i18nComplete',
 });
 
-const localeCatalogs = { en, de, it, zh, ja, pt, fr, es, sr } as const;
+const localeCatalogs = { en, de, it, zh, ja, pt, fr, es, sr, ko } as const;
 
 // Argument names and select keys from the real ICU parse. A one-word select
 // branch body such as `model_busy {busy}` is copy, not an argument, and a

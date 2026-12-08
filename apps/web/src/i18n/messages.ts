@@ -26,6 +26,7 @@ const LOADERS: Record<Locale, () => Promise<{ default: unknown }>> = {
   fr: () => import('../../translations/fr.json'),
   es: () => import('../../translations/es.json'),
   sr: () => import('../../translations/sr.json'),
+  ko: () => import('../../translations/ko.json'),
 };
 
 const pending = new Map<Locale, Promise<Messages>>();

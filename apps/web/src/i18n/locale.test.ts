@@ -9,7 +9,7 @@ import {
 } from './locale';
 
 describe('explicit locale resolution', () => {
-  test('defaults to English without a profile locale', () => {
+  test('defaults to the default locale without a profile locale', () => {
     expect(getExplicitLocale(null)).toBe(defaultLocale);
     expect(getExplicitLocale({ user_metadata: {} })).toBe(defaultLocale);
   });
@@ -36,6 +36,14 @@ describe('explicit locale resolution', () => {
     expect(localeNames.sr).toBe('Српски');
     expect(normalizeLocale('sr-Latn')).toBe('sr');
     expect(normalizeLocale('sr_Cyrl')).toBe('sr');
+  });
+
+  test('ships Korean as the default locale', () => {
+    expect(defaultLocale).toBe('ko');
+    expect(locales).toContain('ko');
+    expect(localeNames.ko).toBe('한국어');
+    expect(getExplicitLocale(null)).toBe('ko');
+    expect(normalizeLocale('ko-KR')).toBe('ko');
   });
 
   test('explicit route header wins over the next-intl default locale', () => {

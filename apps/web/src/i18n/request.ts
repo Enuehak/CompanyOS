@@ -10,7 +10,7 @@ import { loadMessages } from './messages';
  *
  * Every page lives under `app/[locale]`. The middleware rewrites the public
  * URL onto that segment: an explicit `/de/...` prefix, else the profile locale
- * of the signed-in user, else English. `next/root-params` reads the segment
+ * of the signed-in user, else the default locale (Korean). `next/root-params` reads the segment
  * without `headers()` or `cookies()`, so marketing pages render statically,
  * once per locale.
  *

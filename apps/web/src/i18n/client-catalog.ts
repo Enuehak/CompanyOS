@@ -27,6 +27,8 @@ function importCatalog(locale: Locale): Promise<{ default: unknown }> {
         return import('../../translations/es.json');
       case 'sr':
         return import('../../translations/sr.json');
+      case 'ko':
+        return import('../../translations/ko.json');
       default:
         return import('../../translations/en.json');
     }
