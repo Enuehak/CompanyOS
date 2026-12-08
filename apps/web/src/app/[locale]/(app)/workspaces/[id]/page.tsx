@@ -11,6 +11,7 @@ import {
 } from '@kortix/ui/internal/lib/billing/billing-gate-state';
 import { useFreeGrantUnspent } from '@kortix/ui/internal/billing/index';
 import { useProjectSendGate } from '@/hooks/projects/use-project-send-gate';
+import { ManusThreeColumnShell } from '@/features/manus-shell/manus-three-column-shell';
 import { isBillingEnabled } from '@/lib/config';
 import { useComposerPrefillStore } from '@kortix/ui/internal/stores/composer-prefill-store';
 import { useUpgradeDialogStore } from '@kortix/ui/internal/stores/upgrade-dialog-store';
@@ -116,5 +117,9 @@ export default function ProjectIndexPage() {
   // flash and consume the `?q=` prefill before the redirect. Accepted cost:
   // one blank frame for a flag-off project on a cold detail load.
   if (landing.kind !== 'home') return null;
-  return <ProjectHome projectId={projectId} beforeSend={beforeSend} onboarding />;
+  return (
+    <ManusThreeColumnShell projectId={projectId}>
+      <ProjectHome projectId={projectId} beforeSend={beforeSend} onboarding />
+    </ManusThreeColumnShell>
+  );
 }

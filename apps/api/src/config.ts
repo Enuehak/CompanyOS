@@ -718,7 +718,10 @@ const envSchema = z.object({
   // constant baked into the gateway binary. Operators can replace the default
   // and define any number of exact-match fallback policies without code changes.
   // Empty = DeepSeek V4.1 Flash, then GLM 5.3 Flash, never Kimi (platformDefaultModelId).
-  LLM_GATEWAY_DEFAULT_MODEL: optStr,
+  // Unset = google/gemini-2.5-flash, a BYOK ref resolvePlatformDefaultModelId
+  // returns untouched (managed-models.ts), so a self-host with only a free
+  // Gemini key defaults to it instead of the managed lineup.
+  LLM_GATEWAY_DEFAULT_MODEL: optStrDefault('google/gemini-2.5-flash'),
   // Model used when the default receives an image. Empty = the first managed
   // model that reads images (platformVisionModelId).
   LLM_GATEWAY_VISION_MODEL: optStr,
@@ -735,6 +738,17 @@ const envSchema = z.object({
   // gateway stays internal and sandboxes reach it via the API's public origin.
   LLM_GATEWAY_PROXY_TARGET: optStr,
   OPENAI_API_KEY: optStr,
+  // Operator-supplied free BYOK keys (self-host). The gateway reads these
+  // through config only when no DB secret exists for the same name
+  // (llm-gateway/credentials/gateway-keys.ts); `process.env` is never read
+  // outside this file. Google aliases: any one of the three suffices.
+  GOOGLE_GENERATIVE_AI_API_KEY: optStr,
+  GOOGLE_API_KEY: optStr,
+  GEMINI_API_KEY: optStr,
+  GROQ_API_KEY: optStr,
+  OPENROUTER_API_KEY: optStr,
+  DEEPINFRA_API_KEY: optStr,
+  COHERE_API_KEY: optStr,
   // ── Billing — Stripe (optional, only for cloud billing) ──────────────────
   STRIPE_SECRET_KEY: optStr,
   STRIPE_WEBHOOK_SECRET: optStr,
@@ -1760,6 +1774,13 @@ export const config = {
   LLM_GATEWAY_PROXY_PORT: env.LLM_GATEWAY_PROXY_PORT,
   LLM_GATEWAY_PROXY_TARGET: env.LLM_GATEWAY_PROXY_TARGET,
   OPENAI_API_KEY: env.OPENAI_API_KEY,
+  GOOGLE_GENERATIVE_AI_API_KEY: env.GOOGLE_GENERATIVE_AI_API_KEY,
+  GOOGLE_API_KEY: env.GOOGLE_API_KEY,
+  GEMINI_API_KEY: env.GEMINI_API_KEY,
+  GROQ_API_KEY: env.GROQ_API_KEY,
+  OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
+  DEEPINFRA_API_KEY: env.DEEPINFRA_API_KEY,
+  COHERE_API_KEY: env.COHERE_API_KEY,
   // ─── Stripe (Billing) ─────────────────────────────────────────────────────
   STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET,

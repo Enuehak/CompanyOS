@@ -17,7 +17,15 @@
  * routing (`routing/index.ts`), default models (`default-model.ts`, through
  * `defaultableGatewayKeyNames`) and the custom providers route. It always reads the named store: every
  * writer writes there now, so a reader that skipped it would lose keys.
+ *
+ * Operator fallback (self-host free keys): when neither store has a value
+ * for a name, the operator-supplied environment value for that name (read
+ * through `config`, never `process.env` here) serves instead. The DB stores
+ * always win. An env key applies to every scope: it is deployment-wide, not
+ * per-project or per-user. Key values are never logged; only the key name
+ * appears in identifiers.
  */
+import { config } from '../../config';
 import {
   listGrantedGatewaySecretNames,
   listUsableGatewaySecrets,
@@ -47,6 +55,55 @@ export interface GatewayKeyScope {
   legacyPersonalUserId?: string | null;
 }
 
+/** Operator env values for the five free BYOK keys, read through `config`. */
+function operatorEnvValues(): Record<string, string> {
+  return {
+    GOOGLE_GENERATIVE_AI_API_KEY: config.GOOGLE_GENERATIVE_AI_API_KEY,
+    GOOGLE_API_KEY: config.GOOGLE_API_KEY,
+    GEMINI_API_KEY: config.GEMINI_API_KEY,
+    GROQ_API_KEY: config.GROQ_API_KEY,
+    OPENROUTER_API_KEY: config.OPENROUTER_API_KEY,
+    DEEPINFRA_API_KEY: config.DEEPINFRA_API_KEY,
+    COHERE_API_KEY: config.COHERE_API_KEY,
+  };
+}
+
+/**
+ * Canonical name → env names that carry the same credential, in priority
+ * order. Google's three names are aliases: any one suffices (llm-catalog
+ * `providerAuthRequirement`); the others have a single name each.
+ */
+const OPERATOR_ENV_KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  GOOGLE_GENERATIVE_AI_API_KEY: ['GOOGLE_GENERATIVE_AI_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY'],
+  GROQ_API_KEY: ['GROQ_API_KEY'],
+  OPENROUTER_API_KEY: ['OPENROUTER_API_KEY'],
+  DEEPINFRA_API_KEY: ['DEEPINFRA_API_KEY'],
+  COHERE_API_KEY: ['COHERE_API_KEY'],
+};
+
+/** The operator env value for `name`, or null when unset/blank. Never logged. */
+function operatorEnvKeyValue(name: string): string | null {
+  const aliases = OPERATOR_ENV_KEY_ALIASES[name] ?? [name];
+  const values = operatorEnvValues();
+  for (const alias of aliases) {
+    const value = (values[alias] ?? '').trim();
+    if (value) return value;
+  }
+  return null;
+}
+
+/** Every key name an operator env value connects: the canonical name plus any alias actually set. */
+function operatorEnvKeyNames(): string[] {
+  const values = operatorEnvValues();
+  const names: string[] = [];
+  for (const [canonical, aliases] of Object.entries(OPERATOR_ENV_KEY_ALIASES)) {
+    if (aliases.some((alias) => (values[alias] ?? '').trim())) {
+      names.push(canonical, ...aliases.filter((alias) => (values[alias] ?? '').trim()));
+    }
+  }
+  return [...new Set(names)];
+}
+
 /** Every key name `scope` reaches, from both stores. Never reads a value; a failed read counts as none. */
 export async function connectedGatewayKeyNames(scope: GatewayKeyScope): Promise<Set<string>> {
   const [named, legacy] = await Promise.all([
@@ -59,7 +116,7 @@ export async function connectedGatewayKeyNames(scope: GatewayKeyScope): Promise<
       consumer: 'llm_gateway',
     }).catch(() => [] as string[]),
   ]);
-  return new Set([...named, ...legacy]);
+  return new Set([...named, ...legacy, ...operatorEnvKeyNames()]);
 }
 
 /**
@@ -83,7 +140,7 @@ export async function defaultableGatewayKeyNames(scope: GatewayKeyScope): Promis
       consumer: 'llm_gateway',
     }).catch(() => [] as string[]),
   ]);
-  return new Set([...named.filter((key) => key.verifyStatus !== 'invalid').map((key) => key.name), ...legacy]);
+  return new Set([...named.filter((key) => key.verifyStatus !== 'invalid').map((key) => key.name), ...legacy, ...operatorEnvKeyNames()]);
 }
 
 export interface GatewayKeyValue {
@@ -95,8 +152,8 @@ export interface GatewayKeyValue {
 
 export interface GatewayKeyValues {
   keys: GatewayKeyValue[];
-  /** `named`: the keys are named accounts (a 429 cools the account down); `legacy`: project secrets. */
-  store: 'named' | 'legacy' | 'none';
+  /** `named`: the keys are named accounts (a 429 cools the account down); `legacy`: project secrets; `env`: the operator env fallback. */
+  store: 'named' | 'legacy' | 'env' | 'none';
   /** Every usable named key is cooling down after a rate limit. */
   coolingDown: boolean;
   retryAfterSeconds?: number;
@@ -108,7 +165,8 @@ export interface GatewayKeyValues {
 
 /**
  * The values of one provider key name for `scope`: the named keys it may use,
- * oldest first and routed per session; else the legacy values not moved yet.
+ * oldest first and routed per session; else the legacy values not moved yet;
+ * else the operator env value for the name, when set.
  * A named key this API cannot decrypt is skipped.
  */
 export async function resolveGatewayKeyValues(scope: GatewayKeyScope & {
@@ -139,6 +197,17 @@ export async function resolveGatewayKeyValues(scope: GatewayKeyScope & {
     return {
       keys: legacy.map((row) => ({ identifier: row.identifier, secretId: row.secretId, value: row.value })),
       store: 'legacy', coolingDown: false, withheld,
+    };
+  }
+  // Operator env fallback, last: only when neither store has a value. The
+  // identifier names the key, never its value. `store: 'env'` is not a pool
+  // (resolve-candidates.ts pools only `store === 'named'`), so a 429 on the
+  // single operator key does not rotate to another key.
+  const envValue = operatorEnvKeyValue(scope.name);
+  if (envValue !== null) {
+    return {
+      keys: [{ identifier: `operator-env:${scope.name}`, secretId: `operator-env:${scope.name}`, value: envValue }],
+      store: 'env', coolingDown: false, withheld,
     };
   }
   return {

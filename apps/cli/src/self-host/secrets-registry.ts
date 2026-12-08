@@ -154,8 +154,17 @@ export const SECRET_DEFS: SecretDef[] = [
   { key: 'KORTIX_GITHUB_APP_STATE_SECRET', category: 'managed_git', kind: 'generated', required: false, rotatable: true },
 
   // LLM — NOT init-required: BYOK via the frontend's model picker after
-  // `start`, not collected by the CLI.
+  // `start`, not collected by the CLI. Operator env keys for the free
+  // providers also live here so `env ls` masks them (see the array-level
+  // comment above): the gateway reads them only when no DB secret exists
+  // for the same name (apps/api/src/llm-gateway/credentials/gateway-keys.ts).
   { key: 'OPENROUTER_API_KEY', category: 'llm', kind: 'operator', required: false },
+  { key: 'GOOGLE_GENERATIVE_AI_API_KEY', category: 'llm', kind: 'operator', required: false },
+  { key: 'GOOGLE_API_KEY', category: 'llm', kind: 'operator', required: false },
+  { key: 'GEMINI_API_KEY', category: 'llm', kind: 'operator', required: false },
+  { key: 'GROQ_API_KEY', category: 'llm', kind: 'operator', required: false },
+  { key: 'DEEPINFRA_API_KEY', category: 'llm', kind: 'operator', required: false },
+  { key: 'COHERE_API_KEY', category: 'llm', kind: 'operator', required: false },
 
   // Connectors
   { key: 'COMPOSIO_API_KEY', category: 'connectors', kind: 'operator', required: false },
@@ -309,6 +318,12 @@ export const KEY_SERVICE_MAP: Record<string, readonly string[]> = {
 
   // LLM
   OPENROUTER_API_KEY: ['kortix-api'],
+  GOOGLE_GENERATIVE_AI_API_KEY: ['kortix-api'],
+  GOOGLE_API_KEY: ['kortix-api'],
+  GEMINI_API_KEY: ['kortix-api'],
+  GROQ_API_KEY: ['kortix-api'],
+  DEEPINFRA_API_KEY: ['kortix-api'],
+  COHERE_API_KEY: ['kortix-api'],
 
   // Connectors
   COMPOSIO_API_KEY: ['kortix-api'],
