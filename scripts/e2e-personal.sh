@@ -33,7 +33,11 @@
 #   - Platinum 샌드박스 키: PLATINUM_API_KEY (apps/api/.env 참조)
 #   - GitHub 연동: GitHub App 설치 또는 GitHub 토큰 (연동 방식은 실행 전 확정)
 #
-# 주의: 이 스크립트는 지금 단계에서는 실행하지 않는다. VM 램이 거의 찼다.
+# CI 동작: 정적 단계(a–c)는 항상 실행한다. dev 서버 기동(d)부터는
+# dev 스택 전제조건(docker, supabase CLI, bun, 터널, DB 설정)이 갖춰질
+# 때만 실행하고, 없으면 "SKIP"을 출력하고 종료 코드 0으로 끝낸다.
+# 전제조건이 다른 경로로 갖춰졌으면(예: Armor 로그인, 클라우드 DB)
+# E2E_RUN_SERVERS=1 로 게이트를 우회한다.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -41,12 +45,19 @@ cd "$ROOT_DIR"
 
 MIN_FREE_MB="${E2E_MIN_FREE_MB:-2048}"
 
-free_mb="$(free -m | awk '/^Mem:/ {print $7}')"
-if [ "$free_mb" -lt "$MIN_FREE_MB" ]; then
-  echo "ABORT: 가용 램 ${free_mb}MB < 필요 ${MIN_FREE_MB}MB. 램 확보 후 다시 실행한다." >&2
-  exit 2
+# RAM 게이트는 Linux 전용이다. `free`가 없는 OS(예: Windows Git Bash)
+# 에서는 게이트를 건너뛴다 — 없는 명령을 호출하면 set -euo pipefail
+# 때문에 스크립트 전체가 즉시 종료되기 때문이다.
+if command -v free >/dev/null 2>&1; then
+  free_mb="$(free -m | awk '/^Mem:/ {print $7}')"
+  if [ "$free_mb" -lt "$MIN_FREE_MB" ]; then
+    echo "ABORT: 가용 램 ${free_mb}MB < 필요 ${MIN_FREE_MB}MB. 램 확보 후 다시 실행한다." >&2
+    exit 2
+  fi
+  echo "RAM ok: available ${free_mb}MB (required ${MIN_FREE_MB}MB)"
+else
+  echo "RAM check skipped: 'free' is not available on this OS (RAM gate is Linux-only)."
 fi
-echo "RAM ok: available ${free_mb}MB (required ${MIN_FREE_MB}MB)"
 
 echo "== pnpm install =="
 pnpm install
@@ -62,6 +73,30 @@ echo "== typecheck api + gateway =="
 pnpm --filter kortix-api typecheck
 pnpm --filter @kortix/llm-gateway-server typecheck
 pnpm --filter @kortix/llm-gateway typecheck
+
+echo "== dev-stack prerequisites =="
+# dev 서버 기동에는 로컬 스택이 필요하다. 전제조건이 없으면 서버 기동과
+# Playwright 실행을 스킵하고 0으로 종료한다 — 위의 정적 단계가 이미
+# 검증한 것을 무효화하지 않는다. E2E_RUN_SERVERS=1 이면 게이트를 우회한다
+# (전제조건을 다른 경로로 갖췄을 때: Armor 로그인, 클라우드 DB 등).
+missing=()
+for tool in docker supabase bun; do
+  command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+done
+if [ "${KORTIX_DEV_TUNNEL:-auto}" != "0" ] && ! command -v cloudflared >/dev/null 2>&1; then
+  missing+=("cloudflared (or set KORTIX_DEV_TUNNEL=0)")
+fi
+if [ -z "${DOTENV_PRIVATE_KEY:-}" ] && [ ! -f "$ROOT_DIR/apps/api/.env.keys" ] && [ ! -f "$ROOT_DIR/apps/api/.env.local" ]; then
+  missing+=("database config (DOTENV_PRIVATE_KEY, apps/api/.env.keys, or apps/api/.env.local)")
+fi
+if [ "${#missing[@]}" -gt 0 ] && [ "${E2E_RUN_SERVERS:-0}" != "1" ]; then
+  echo "SKIP: dev servers + Playwright spec need a provisioned stack."
+  echo "SKIP: missing: ${missing[*]}"
+  echo "SKIP: step 4 (sandbox exec) and step 5 (GitHub PR) were skipped, not verified."
+  echo "Static checks above (pnpm install, web build, api/gateway typecheck) passed."
+  echo "To run the full E2E, provision the stack and set E2E_RUN_SERVERS=1."
+  exit 0
+fi
 
 echo "== start dev servers =="
 pnpm dev &

@@ -5,6 +5,9 @@ name: 16 E2E personal
 # Playwright 스펙(tests/e2e/specs/70-personal-no-auth.spec.ts) 실행까지
 # 수행하므로, 여기서는 별도 pnpm install 단계를 두지 않는다.
 # 스크립트는 가용 램이 부족하면 스스로 중단한다(E2E_MIN_FREE_MB, 기본 2048).
+# dev 스택 전제조건(docker, supabase CLI, bun, 터널, DB 설정)이 없는
+# 러너에서는 dev 서버 기동부터 스킵하고 0으로 종료한다. 정적 단계
+# (install, web 빌드, 타입체크)만 검증한다.
 
 on:
   push:
@@ -18,7 +21,9 @@ permissions:
 
 jobs:
   e2e-personal:
-    runs-on: windows-latest
+    # ubuntu-latest: dev 스택이 Linux 전용이다 (free, lsof, docker,
+    # supabase CLI). docker 빌드 워크플로 12/14도 이미 ubuntu-latest다.
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -31,9 +36,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Install Playwright Chromium
-        # --with-deps installs OS dependencies and is Linux-only; on a
-        # Windows runner the browser binaries are all that is needed.
-        run: npx playwright install chromium
+        # --with-deps installs the OS dependencies; Linux-only flag.
+        run: npx playwright install --with-deps chromium
       - name: Run personal E2E script
         shell: bash
         run: bash scripts/e2e-personal.sh
