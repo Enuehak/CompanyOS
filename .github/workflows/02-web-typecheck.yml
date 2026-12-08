@@ -9,7 +9,11 @@ on:
 
 jobs:
   web-typecheck:
-    runs-on: windows-latest
+    # ubuntu-latest, not windows-latest: the web typecheck script starts with
+    # POSIX `(test -d .source || ...)` and pnpm runs package scripts under
+    # cmd.exe on Windows, where `test` does not exist. The repo's own
+    # deploy-dev typecheck job runs this same command on ubuntu-24.04.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -22,5 +26,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Web package name is Kortix-Computer-Frontend (apps/web/package.json),
-      # not @kortix/web.
-      - run: pnpm --filter Kortix-Computer-Frontend exec tsc --noEmit
+      # not @kortix/web. Its typecheck script is tsgo-based; raw tsc is not
+      # this repo's checker (same pattern as 01-api-typecheck.yml and
+      # 03-gateway-typecheck.yml).
+      - run: pnpm --filter Kortix-Computer-Frontend typecheck
