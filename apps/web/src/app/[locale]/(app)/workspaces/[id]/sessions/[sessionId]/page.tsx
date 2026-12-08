@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 
 import { useTranslations } from '@/i18n/use-translations';
 
+import { ManusThreeColumnShell } from '@/features/manus-shell/manus-three-column-shell';
 import { ArrowCounterClockwiseIcon as RotateCcw } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -196,7 +197,9 @@ export default function ProjectSessionPage() {
         />
       }
     >
-      <ProjectSessionView projectId={projectId} sessionId={sessionId} />
+      <ManusThreeColumnShell projectId={projectId} sessionId={sessionId}>
+        <ProjectSessionView projectId={projectId} sessionId={sessionId} />
+      </ManusThreeColumnShell>
     </MissingSessionBoundary>
   );
 }
