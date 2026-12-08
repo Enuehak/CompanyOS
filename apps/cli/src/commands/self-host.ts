@@ -556,7 +556,10 @@ async function selfHostStart(flags: GlobalFlags): Promise<number> {
     const pull = compose(flags.instance, ['pull']);
     if (pull !== 0) return pull;
   }
-  const up = compose(flags.instance, ['up', '-d']);
+  // `kortix-updater` lives behind the `updater` compose profile (see
+  // assets/kortix-compose.yml), so a bare `up -d` never starts the nightly
+  // auto-update scheduler — pass the profile explicitly.
+  const up = compose(flags.instance, ['--profile', 'updater', 'up', '-d']);
   if (up !== 0) return up;
   const refreshApp = compose(flags.instance, ['up', '-d', '--force-recreate', '--no-deps', 'kortix-api', 'frontend']);
   if (refreshApp !== 0) return refreshApp;
