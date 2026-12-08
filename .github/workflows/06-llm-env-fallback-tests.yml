@@ -1,0 +1,49 @@
+# LLM env fallback unit tests (phase 2 slice).
+#
+# Runs the unit test 1단계 워커 22 added for the LLM gateway env fallback
+# (commit 456e80b0): apps/api/src/llm-gateway/credentials/gateway-keys-env-fallback.test.ts
+# The billing-gate test from the same commit is a different slice and is NOT run here.
+name: 06 LLM env fallback tests
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 06-llm-env-fallback-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  llm-env-fallback:
+    name: LLM env fallback unit test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.11.0 # package.json packageManager
+          run_install: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          npm_config_engine_strict: "false"
+      - name: Run LLM env fallback unit test
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          # Hermetic baseline, same as apps/api/scripts/test.sh.
+          . ../../scripts/hermetic-test-env.sh
+          bun test --isolate src/llm-gateway/credentials/gateway-keys-env-fallback.test.ts

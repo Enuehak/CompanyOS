@@ -1,0 +1,95 @@
+# Kong declarative config validation (phase 2 slice).
+#
+# Validates apps/cli/src/self-host/assets/supabase/volumes/api/kong.yml:
+#   1. Parses it as YAML (python yaml) and asserts _format_version is present.
+#   2. Extracts the inline Lua blocks from every pre-function / post-function
+#      plugin `access:` list (the ACCESS_TOKEN gate and the auth-header
+#      cleanup) and syntax-checks each with `luac -p`.
+# The Lua step is conditional: ubuntu-latest has no luac by default, so when
+# it is absent the step warns and skips instead of failing the job.
+name: 10 Kong YAML validation
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 10-kong-yaml-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  kong-yaml:
+    name: Kong YAML and Lua validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KONG_YML: apps/cli/src/self-host/assets/supabase/volumes/api/kong.yml
+      KONG_LUA_DIR: /tmp/kong-lua
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Parse Kong YAML and extract inline Lua
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip install pyyaml
+          mkdir -p "$KONG_LUA_DIR"
+          python3 - <<'PY'
+          import os, sys, yaml
+          path = os.environ["KONG_YML"]
+          outdir = os.environ["KONG_LUA_DIR"]
+          with open(path) as f:
+              doc = yaml.safe_load(f)
+          fmt = doc.get("_format_version")
+          if not fmt:
+              print("::error::kong.yml has no _format_version")
+              sys.exit(1)
+          print(f"YAML parses OK, _format_version: {fmt}")
+          # Recursively find pre-function / post-function plugins and pull
+          # every string out of their config.access lists.
+          blocks = []
+          def walk(node):
+              if isinstance(node, dict):
+                  if node.get("name") in ("pre-function", "post-function"):
+                      access = (node.get("config") or {}).get("access") or []
+                      for i, code in enumerate(access):
+                          if isinstance(code, str) and code.strip():
+                              blocks.append((node["name"], i, code))
+                  for v in node.values():
+                      walk(v)
+              elif isinstance(node, list):
+                  for v in node:
+                      walk(v)
+          walk(doc)
+          for name, i, code in blocks:
+              p = os.path.join(outdir, f"{name}-{i}.lua")
+              with open(p, "w") as f:
+                  f.write(code if code.endswith("\n") else code + "\n")
+              print(f"extracted {p} ({len(code.splitlines())} lines)")
+          print(f"inline Lua blocks found: {len(blocks)}")
+          if not blocks:
+              print("::error::no inline Lua access blocks found in kong.yml")
+              sys.exit(1)
+          PY
+      - name: Syntax-check extracted Lua with luac
+        run: |
+          set -euo pipefail
+          if ! command -v luac >/dev/null 2>&1; then
+            echo "::warning::luac not found on this runner; Lua syntax check skipped"
+            exit 0
+          fi
+          echo "luac: $(luac -v 2>&1 | head -1)"
+          fail=0
+          for f in "$KONG_LUA_DIR"/*.lua; do
+            if luac -p "$f"; then
+              echo "OK $f"
+            else
+              echo "::error::Lua syntax error in $f"
+              fail=1
+            fi
+          done
+          exit $fail
