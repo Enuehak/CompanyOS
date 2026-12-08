@@ -373,6 +373,46 @@ export async function createBranchRef(opts: {
   }, opts.auth);
 }
 
+export interface GitHubPullRequest {
+  number: number;
+  html_url: string;
+  title: string;
+  state: string;
+  head: { ref: string };
+  base: { ref: string };
+}
+
+/**
+ * Open a pull request with the account's GitHub App installation token.
+ * The App manifest requests `pull_requests: write` for this call
+ * (`GITHUB_APP_MANIFEST_PERMISSIONS`); no user token reaches the server.
+ */
+export async function createPullRequest(opts: {
+  owner: string;
+  repo: string;
+  title: string;
+  head: string;
+  base: string;
+  body?: string;
+  draft?: boolean;
+  auth?: Pick<GitHubAuthContext, 'token'>;
+}): Promise<GitHubPullRequest> {
+  return ghFetch<GitHubPullRequest>(
+    `/repos/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.repo)}/pulls`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        title: opts.title,
+        head: opts.head,
+        base: opts.base,
+        body: opts.body,
+        draft: opts.draft ?? false,
+      }),
+    },
+    opts.auth,
+  );
+}
+
 /**
  * Write a single file to a repo via the GitHub Contents API.
  * Used by the starter scaffold — one commit per file under the default

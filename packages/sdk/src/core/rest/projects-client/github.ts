@@ -1,4 +1,9 @@
 // GitHub — repository linking and GitHub App installation management.
+//
+// Write helpers for the repository panel: createGitHubBranch,
+// commitGitHubFiles, createGitHubPullRequest. They call the matching
+// POST routes under /workspaces/github/ (see
+// apps/api/src/projects/routes/github-repositories.ts).
 
 import { backendApi } from '../../http/api-client';
 import { unwrap, type ProjectGitConnection } from './shared';
@@ -251,6 +256,109 @@ export async function listGitHubRepositoryBranches(
   return unwrap(
     await backendApi.get<GitHubRepositoryBranchesResponse>(
       `/workspaces/github/repository-branches?${params.toString()}`,
+      { showErrors: false },
+    ),
+  );
+}
+
+export interface CreateGitHubBranchInput {
+  account_id: string;
+  installation_id: string;
+  repo_full_name: string;
+  /** Name of the branch to create. */
+  branch: string;
+  /** Branch to branch off. Defaults to the repository default branch. */
+  from_branch?: string;
+  /** Explicit base commit SHA. Wins over `from_branch`. */
+  sha?: string;
+}
+
+export interface CreateGitHubBranchResponse {
+  account_id: string;
+  installation_id: string;
+  owner_login: string;
+  repo_full_name: string;
+  branch: string;
+  from_branch: string;
+  sha: string;
+}
+
+export interface CommitGitHubFilesInput {
+  account_id: string;
+  installation_id: string;
+  repo_full_name: string;
+  branch: string;
+  message: string;
+  /** At most 500 files; written as one commit through the Git Data API. */
+  files: Array<{ path: string; content: string }>;
+  author_name?: string;
+  author_email?: string;
+}
+
+export interface CommitGitHubFilesResponse {
+  account_id: string;
+  installation_id: string;
+  owner_login: string;
+  repo_full_name: string;
+  branch: string;
+  files_committed: number;
+  message: string;
+}
+
+export interface CreateGitHubPullRequestInput {
+  account_id: string;
+  installation_id: string;
+  repo_full_name: string;
+  title: string;
+  /** Head branch (the branch with the changes). */
+  head: string;
+  /** Base branch (the branch the changes merge into). */
+  base: string;
+  body?: string;
+  draft?: boolean;
+}
+
+export interface CreateGitHubPullRequestResponse {
+  account_id: string;
+  installation_id: string;
+  owner_login: string;
+  repo_full_name: string;
+  number: number;
+  html_url: string;
+  title: string;
+  head: string;
+  base: string;
+  state: string;
+}
+
+/** POST /workspaces/github/repository-branches — create a branch. */
+export async function createGitHubBranch(input: CreateGitHubBranchInput) {
+  return unwrap(
+    await backendApi.post<CreateGitHubBranchResponse>(
+      '/workspaces/github/repository-branches',
+      input,
+      { showErrors: false },
+    ),
+  );
+}
+
+/** POST /workspaces/github/repository-commits — commit files as one commit. */
+export async function commitGitHubFiles(input: CommitGitHubFilesInput) {
+  return unwrap(
+    await backendApi.post<CommitGitHubFilesResponse>(
+      '/workspaces/github/repository-commits',
+      input,
+      { showErrors: false },
+    ),
+  );
+}
+
+/** POST /workspaces/github/pull-requests — open a pull request. */
+export async function createGitHubPullRequest(input: CreateGitHubPullRequestInput) {
+  return unwrap(
+    await backendApi.post<CreateGitHubPullRequestResponse>(
+      '/workspaces/github/pull-requests',
+      input,
       { showErrors: false },
     ),
   );
