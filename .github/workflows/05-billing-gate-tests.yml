@@ -1,0 +1,25 @@
+name: 05 Billing gate tests
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+jobs:
+  billing-gate-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.11.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Phase-1 worker 22 test (commit 456e80b0): always-allow billing gate.
+      - run: pnpm --filter kortix-api test src/__tests__/billing/unit-always-allow-billing-gate.test.ts
