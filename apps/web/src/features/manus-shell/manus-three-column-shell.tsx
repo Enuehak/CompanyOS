@@ -8,6 +8,8 @@ import { Button } from '@kortix/ui/button';
 import { SidebarGlyph } from '@kortix/ui/icons';
 import { ProjectSessionList } from '@kortix/ui/workspace';
 
+import { AgentWorkPanelContent } from '@/features/agent-panel/agent-work-panel';
+
 /**
  * Manus 스타일 3단 레이아웃 셸 (워커 7).
  *
@@ -15,8 +17,13 @@ import { ProjectSessionList } from '@kortix/ui/workspace';
  * 가운데: 기존 채팅 화면(`children`)을 그대로 둔다 — 메시지 전송·스트리밍·
  * 세션 생성 동작은 바꾸지 않고 배치만 바꾼다.
  * 오른쪽: 에이전트 작업 패널. 기본은 접힘 상태이며, 탭 구조(터미널 /
- * 브라우저 / 파일 변경)와 자리만 만든다. 실제 내용(터미널·브라우저·
- * 파일 변경)은 워커 8 담당이라 지금은 빈 상태 플레이스홀더만 둔다.
+ * 브라우저 / 파일 변경)와 자리만 만든다. 본문은 워커 8의
+ * `AgentWorkPanelContent`를 그대로 붙인다.
+ *
+ * - 모바일(767px 이하): 왼쪽은 드로어, 오른쪽은 바텀 시트
+ *   (`responsive.css`). 열림 상태는 루트의 `data-mobile-drawer` /
+ *   `data-mobile-panel` 속성으로 CSS에 전한다. 닫기는 버튼/스크림/
+ *   Escape 키로 한다.
  *
  * - 1440px 데스크톱 기준: 왼쪽 목록 + 가운데 채팅 + (열었을 때) 오른쪽
  *   패널이 보인다. 패널을 닫으면 가운데 채팅이 넓어진다.
@@ -41,12 +48,6 @@ const WORK_PANEL_TABS: { id: ManusWorkPanelTab; label: string }[] = [
   { id: 'files', label: '파일 변경' },
 ];
 
-const TAB_EMPTY_TEXT: Record<ManusWorkPanelTab, string> = {
-  terminal: '터미널 출력이 여기에 표시됩니다.',
-  browser: '에이전트 브라우저 화면이 여기에 표시됩니다.',
-  files: '에이전트가 바꾼 파일이 여기에 표시됩니다.',
-};
-
 function readStoredPanelOpen(): boolean {
   try {
     return window.localStorage.getItem(PANEL_OPEN_KEY) === '1';
@@ -67,13 +68,21 @@ function readStoredPanelTab(): ManusWorkPanelTab {
 
 interface ManusThreeColumnShellProps {
   projectId: string;
+  /** 라우트 세션 id. 없으면 작업 패널 세 탭이 빈 상태를 보여준다. */
+  sessionId?: string;
   children: React.ReactNode;
 }
 
-export function ManusThreeColumnShell({ projectId, children }: ManusThreeColumnShellProps) {
+export function ManusThreeColumnShell({
+  projectId,
+  sessionId,
+  children,
+}: ManusThreeColumnShellProps) {
   // 기본은 접힘 상태. 저장된 값은 마운트 후에 읽어 하이드레이션 불일치를 피한다.
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ManusWorkPanelTab>('terminal');
+  // 모바일 전용: 왼쪽 대화 목록 드로어 열림 상태. 데스크톱에서는 쓰지 않는다.
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   useEffect(() => {
     setPanelOpen(readStoredPanelOpen());
@@ -101,8 +110,39 @@ export function ManusThreeColumnShell({ projectId, children }: ManusThreeColumnS
     }
   };
 
+  // Escape: 모바일 드로어부터, 다음으로 작업 패널을 닫는다.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (mobileDrawerOpen) {
+        setMobileDrawerOpen(false);
+        return;
+      }
+      if (panelOpen) {
+        setPanelOpen(false);
+        try {
+          window.localStorage.setItem(PANEL_OPEN_KEY, '0');
+        } catch {
+          /* 저장 실패해도 닫기는 동작한다 */
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileDrawerOpen, panelOpen]);
+
+  const closeMobile = () => {
+    setMobileDrawerOpen(false);
+    if (panelOpen) togglePanel();
+  };
+
   return (
-    <div className="bg-background flex min-h-0 flex-1 overflow-hidden">
+    <div
+      data-manus-shell
+      data-mobile-drawer={mobileDrawerOpen ? 'open' : undefined}
+      data-mobile-panel={panelOpen ? 'open' : undefined}
+      className="bg-background flex min-h-0 flex-1 overflow-hidden"
+    >
       {/* 왼쪽: 대화 목록 */}
       <aside
         aria-label="대화 목록"
@@ -113,6 +153,16 @@ export function ManusThreeColumnShell({ projectId, children }: ManusThreeColumnS
           <Button type="button" variant="outline" size="sm" asChild>
             <Link href={newSessionHref(projectId)}>새 대화</Link>
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="md:hidden"
+            onClick={() => setMobileDrawerOpen(false)}
+            aria-label="대화 목록 닫기"
+          >
+            닫기
+          </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-3">
           <ProjectSessionList projectId={projectId} hideSpaces />
@@ -120,7 +170,32 @@ export function ManusThreeColumnShell({ projectId, children }: ManusThreeColumnS
       </aside>
 
       {/* 가운데: 기존 채팅 화면 그대로 */}
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* 모바일 전용 상단 바: 드로어/시트 열기 버튼 2개 */}
+        <div className="border-border flex shrink-0 items-center gap-2 border-b px-2 py-2 md:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setMobileDrawerOpen(true)}
+            aria-label="대화 목록 열기"
+          >
+            대화 목록
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (!panelOpen) togglePanel();
+            }}
+            aria-label="작업 패널 열기"
+          >
+            작업 패널
+          </Button>
+        </div>
+        {children}
+      </main>
 
       {/* 오른쪽: 에이전트 작업 패널 (기본 접힘) */}
       {panelOpen ? (
@@ -160,10 +235,11 @@ export function ManusThreeColumnShell({ projectId, children }: ManusThreeColumnS
             ))}
           </div>
           <div className="border-border min-h-0 flex-1 overflow-y-auto border-t px-4 py-6">
-            <p className="text-muted-foreground text-sm">{TAB_EMPTY_TEXT[activeTab]}</p>
-            <p className="text-muted-foreground mt-2 text-sm">
-              에이전트가 작업을 시작하면 여기에 표시됩니다.
-            </p>
+            <AgentWorkPanelContent
+              projectId={projectId}
+              sessionId={sessionId}
+              tab={activeTab}
+            />
           </div>
         </aside>
       ) : (
@@ -185,6 +261,11 @@ export function ManusThreeColumnShell({ projectId, children }: ManusThreeColumnS
             작업 패널
           </span>
         </div>
+      )}
+
+      {/* 모바일: 드로어/시트 열림 시 배경 스크림. 클릭하면 닫는다. */}
+      {(mobileDrawerOpen || panelOpen) && (
+        <div className="manus-mobile-scrim" onClick={closeMobile} />
       )}
     </div>
   );
