@@ -235,3 +235,14 @@ describe('401 recovery: the SDK getter forces a fresh token', () => {
     expect(n).toBe(1);
   });
 });
+
+describe('fixed owner token (no sign-in fork)', () => {
+  test('the default token fetch resolves the fixed owner id, never null', async () => {
+    // Regression: a null token made the SDK transport throw AuthError before
+    // sending ANY request, so every data query failed with a synthetic 401
+    // and the start page rendered its workspace error with zero network
+    // requests. The API's ownerAuth accepts any bearer as the owner.
+    __setFetchTokenForTests(undefined);
+    expect(await getSupabaseAccessToken()).toBe('00000000-0000-0000-0000-000000000001');
+  });
+});

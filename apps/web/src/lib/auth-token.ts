@@ -3,12 +3,19 @@
  *
  * There is no sign-in and no session in this fork: the app runs as the single
  * fixed owner (`lib/owner.ts`) and the API answers without a token, so
- * `getSupabaseAccessToken()` always resolves `null`. The cache machinery
- * stays so the SDK's `getToken` seam (`kortixGetToken`, with its 401 hook)
- * keeps its shape.
+ * `getSupabaseAccessToken()` resolves the fixed owner id as its bearer.
+ * That non-empty value is load-bearing, not cosmetic: the SDK transport
+ * (`@kortix/sdk` `core/http/transport.ts`) throws `AuthError` and sends NO
+ * request at all when `getToken()` resolves `null`, so a `null` token makes
+ * every data query fail with a synthetic 401 and the start page renders
+ * "We could not open your workspace" with zero network requests. The API's
+ * `ownerAuth` accepts any bearer (or none) as the owner, so the owner id
+ * itself is the honest token here. The cache machinery stays so the SDK's
+ * `getToken` seam (`kortixGetToken`, with its 401 hook) keeps its shape.
  */
 
 import { sleep } from '@kortix/shared/guards';
+import { FIXED_OWNER_ID } from './owner';
 
 /** How long to cache a resolved token (ms) */
 const TOKEN_CACHE_TTL = 30_000;
@@ -243,5 +250,9 @@ export function __resetAuthTokenCacheForTests(): void {
  * the test seams above it keep working.
  */
 async function fetchToken(_force = false): Promise<string | null> {
-  return null;
+  // No sign-in in this fork: the single fixed owner is the bearer. Must be
+  // non-empty — the SDK transport refuses to send any request when the token
+  // resolves null (see the module doc comment). The API's ownerAuth treats
+  // any bearer as the owner, so the owner id is the token.
+  return FIXED_OWNER_ID;
 }
