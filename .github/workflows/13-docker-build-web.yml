@@ -1,0 +1,56 @@
+name: 13-docker-build-web
+
+# Builds the web image (apps/web/Dockerfile) with Buildx.
+# Slice 13 of the phase2 workflow set (personal/no-auth fork).
+# No push: the image is built for validation only.
+# The web Dockerfile is runner-only: it COPYs the pre-built Next.js
+# standalone output (apps/web/.next/standalone), so the frontend must be
+# built on the host first (pnpm --filter Kortix-Computer-Frontend run build).
+# The production Supabase release guard in that build script is skipped
+# outside Vercel production, so no real Supabase env is needed here.
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build-web:
+    name: docker-build-web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Setup pnpm 8.11.0
+        uses: pnpm/action-setup@v4
+        with:
+          version: 8.11.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web frontend (Next.js standalone)
+        run: pnpm --filter Kortix-Computer-Frontend run build
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build web image (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          build-args: |
+            KORTIX_COMMIT=${{ github.sha }}
