@@ -4,7 +4,6 @@ import { logger } from '../lib/logger';
 import * as deadline from '../projects/sandbox-deadline';
 import * as accountTokens from '../repositories/account-tokens';
 import * as apiKeys from '../repositories/api-keys';
-import * as jwtVerify from '../shared/jwt-verify';
 import * as previewOwnership from '../shared/preview-ownership';
 import * as backend from './backend';
 import { preparePreviewWsUpgrade, previewWsHandlers, type PreviewWsData } from './ws-proxy';
@@ -68,10 +67,6 @@ beforeEach(() => {
   extend = spyOn(deadline, 'extendSandboxDeadline').mockImplementation((async () => {}) as Extend);
   warn = spyOn(logger, 'warn').mockImplementation(() => {});
 
-  spyOn(jwtVerify, 'verifySupabaseJwt').mockImplementation((async (token: string) =>
-    token === PERSON_JWT
-      ? { ok: true, userId: 'user-1', email: 'user-1@example.test', payload: {} }
-      : { ok: false, reason: 'invalid-signature' }) as never);
   spyOn(accountTokens, 'validateAccountToken').mockImplementation((async (token: string) => ({
     isValid: true,
     userId: 'user-1',

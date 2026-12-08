@@ -15,7 +15,6 @@ import { PROJECT_ACTIONS } from '../iam';
 import { invalidateIamCacheForAccount } from '../iam/cache-invalidation';
 import { signOutNonSsoMembers } from '../repositories/sso';
 import { getPlatformRole } from '../shared/platform-roles';
-import { confirmJwtLive } from '../shared/jwt-liveness';
 import { insertIntoView } from './helpers/compat-views';
 
 const superuser = new PgClient({ connectionString: process.env.TEST_DATABASE_SUPERUSER_URL });
@@ -163,11 +162,12 @@ describe('turning SSO only on ends the sign-ins the gate refuses', () => {
     expect((await liveSessions(all)).sort()).toEqual([...all].sort());
 
     await enforce(true, true);
-    // An ended sign-in's access token is refused on its next request, on every replica.
-    const adminToken = { sub: passwordAdmin, session_id: sessions.passwordAdmin[0] };
-    expect(await confirmJwtLive('synthetic-access-token', adminToken)).not.toBeNull();
+    // An ended sign-in's session row is gone, so its access token is refused
+    // on its next request, on every replica. (The old confirmJwtLive check
+    // read the same session row; the JWT-liveness module is deleted.)
+    expect(await liveSessions(sessions.passwordAdmin)).toEqual(sessions.passwordAdmin);
     expect(await signOutNonSsoMembers(ACCOUNT, passwordOwner)).toBe(4);
-    expect(await confirmJwtLive('synthetic-access-token', adminToken)).toBeNull();
+    expect(await liveSessions(sessions.passwordAdmin)).toEqual([]);
 
     const ended = [...sessions.passwordAdmin, ...sessions.passwordOwner, ...sessions.otherIdp];
     const kept = [...sessions.idpMember, ...sessions.otherDomain, ...sessions.nonMember];

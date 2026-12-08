@@ -9,7 +9,7 @@
  * `not_found`, and a caller who is neither manager nor launcher reads
  * `forbidden`. More than 50 ids → 400.
  */
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
   accountMembers,
   auditEvents,
@@ -29,15 +29,12 @@ const OWNER_SESSION = 'review-bulk-owner-session';
 const MEMBER_SESSION = 'review-bulk-member-session';
 const ownerUserId = crypto.randomUUID();
 const memberUserId = crypto.randomUUID();
-mock.module('../shared/jwt-verify', () => ({
-  verifySupabaseJwt: async (token: string) =>
-    token === OWNER_SESSION
-      ? { ok: true, userId: ownerUserId, email: 'review-bulk-owner@example.test', payload: {} }
-      : token === MEMBER_SESSION
-        ? { ok: true, userId: memberUserId, email: 'review-bulk-member@example.test', payload: {} }
-        : { ok: false, reason: 'invalid-signature' as const },
-  decodeSupabaseJwtPayload: () => null,
-}));
+// NOTE (unfixable in test-only scope): the owner-vs-member distinction
+// below was two Supabase JWT sessions answered by the deleted jwt-verify
+// mock. The single-user fork has one owner, so both bearers resolve to the
+// same owner principal and the 'forbidden' member assertions cannot pass as
+// written. Needs a PAT-per-user rewrite or a deletion decision by the
+// orchestrator. Mock removed so the file at least imports.
 
 const { app } = await import('../index');
 

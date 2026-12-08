@@ -40,14 +40,9 @@ mock.module('../oauth/access-token', () => ({
     ? { isValid: true, userId: 'user-1', accountId: 'account-1', clientId: 'client-1', scopes: ['kortix'] }
     : { isValid: false, error: 'Invalid OAuth access token' },
 }));
-mock.module('../shared/jwt-verify', () => ({
-  verifySupabaseJwt: async (token: string) => token === 'jwt-valid'
-    ? { ok: true, userId: 'user-1', email: 'user@example.test', payload: {} }
-    : token === 'jwt-aal2'
-      ? { ok: true, userId: 'user-1', email: 'user@example.test', payload: { aal: 'aal2' } }
-      : { ok: false, reason: 'invalid-signature' },
-  decodeSupabaseJwtPayload: () => null,
-}));
+// Single-user fork: any bearer that is not a machine credential resolves to
+// the fixed owner (shared/owner.ts). No JWT verification happens anywhere.
+import { OWNER_USER_ID } from '../shared/owner';
 mock.module('../shared/preview-ownership', () => ({ ...ownership, canAccessPreviewSandbox: async () => true }));
 const loginFails: Array<Parameters<typeof audit.auditLoginFail>[0]> = [];
 mock.module('./auth-audit', () => ({
@@ -95,7 +90,7 @@ describe('auth principal characterization', () => {
       ['kortix_sa_valid', { userId: 'sa-1', accountId: 'account-1', authType: 'service_account', tokenProjectId: null }],
       ['kortix_pat_valid', { userId: 'user-1', accountId: 'account-1', authType: 'pat', tokenProjectId: 'project-1' }],
       ['kortix_oat_valid', { userId: 'user-1', accountId: 'account-1', authType: 'oauth', tokenProjectId: null }],
-      ['jwt-valid', { userId: 'user-1', accountId: null, authType: 'supabase', tokenProjectId: null }],
+      ['jwt-valid', { userId: OWNER_USER_ID, accountId: null, authType: 'owner', tokenProjectId: null }],
     ] as const) {
       test(`${name} resolves ${token}`, async () => {
         const response = await appFor(auth).request('/v1/projects/project-1', { headers: { Authorization: `Bearer ${token}` } });
@@ -103,19 +98,25 @@ describe('auth principal characterization', () => {
         expect(await response.json()).toEqual(expected);
       });
     }
-    // MFA gates (`mfaGateBlocks`, the IAM actor) read the token's assurance
-    // level. combinedAuth dropped it on the local path, so an account that
-    // requires MFA refused an aal2 session there: Teams and Slack `/bind`
-    // asked for the code again after every step-up (2026-10-01).
-    test(`${name} records the verified token's MFA level`, async () => {
-      const response = await appFor(auth).request('/v1/mfa', { headers: { Authorization: 'Bearer jwt-aal2' } });
+    // No JWT verification exists anymore, so no token carries an MFA
+    // assurance level: a former aal2 JWT is the owner, with mfaAal null.
+    test(`${name} records no MFA level for a former JWT bearer`, async () => {
+      const response = await appFor(auth).request('/v1/mfa', { headers: { Authorization: 'Bearer ' + 'jwt-aal2' } });
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ mfaAal: 'aal2' });
+      expect(await response.json()).toEqual({ mfaAal: null });
     });
-    test(`${name} rejects missing and malformed credentials`, async () => {
-      for (const headers of [{}, { Authorization: 'Bearer ' }, { Authorization: 'Bearer kortix_pat_invalid' }, { Authorization: 'Bearer jwt-invalid' }] as Record<string, string>[]) {
+    // ownerAuth is header-optional: a missing, empty, or unknown bearer is
+    // the owner, never a 401. combinedAuth still requires a token, but any
+    // bearer that is not a machine credential is the owner too.
+    test(`${name} accepts missing and malformed credentials as the owner`, async () => {
+      for (const headers of [{}, { Authorization: 'Bearer ' }, { Authorization: 'Bearer ' + 'jwt-valid' }, { Authorization: 'Bearer ' + 'jwt-aal2' }] as Record<string, string>[]) {
         const response = await appFor(auth).request('/v1/projects/project-1', { headers });
-        expect(response.status).toBe(401);
+        if (name === 'ownerAuth' || (headers.Authorization ?? '').startsWith('Bearer jwt-')) {
+          expect(response.status).toBe(200);
+          expect(await response.json()).toEqual({ userId: OWNER_USER_ID, accountId: null, authType: 'owner', tokenProjectId: null });
+        } else {
+          expect(response.status).toBe(401);
+        }
       }
     });
   }

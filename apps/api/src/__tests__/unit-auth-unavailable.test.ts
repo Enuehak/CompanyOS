@@ -36,10 +36,6 @@ mock.module('../repositories/account-tokens', () => ({
       ? { isValid: false, error: 'Validation error', unavailable: true }
       : { isValid: false, error: 'PAT not found or revoked', credentialDead: true },
 }));
-mock.module('../shared/jwt-verify', () => ({
-  decodeSupabaseJwtPayload: () => null,
-  verifySupabaseJwt: async () => ({ ok: false }),
-}));
 mock.module('../shared/supabase', () => ({
   getSupabase: () => ({ auth: { getUser: async () => ({ data: { user: null }, error: { message: 'invalid' } }) } }),
 }));

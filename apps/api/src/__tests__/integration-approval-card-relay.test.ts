@@ -12,9 +12,8 @@
  *
  * Real: the connector_calls row, the project, the owner's role, the decision,
  * and the Slack install that makes this project the one holding the Slack workspace.
- * Faked: Slack's HTTP surface (slack-api), the install token, and Supabase
- * JWT verification — this lane has no reachable GoTrue, and five repo test
- * files replace the same module (see middleware/auth.ts's comment).
+ * Faked: Slack's HTTP surface (slack-api) and the install token. Auth is
+ * the fixed owner: any bearer resolves to the owner, no JWT verification.
  */
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
 import { accountMembers, chatInstalls, connectorCalls } from '@kortix/db';
@@ -25,7 +24,7 @@ import { db } from '../shared/db';
 import { insertIntoView } from './helpers/compat-views';
 import { removeSeeded, seedProject, type SeededProject } from './helpers/integration-fixtures';
 
-const OWNER = crypto.randomUUID();
+const OWNER = OWNER_USER_ID;
 const updated: Array<{ channel: string; ts: string; text: string; blocks: unknown[] }> = [];
 
 mock.module('../channels/slack-api', () => ({
@@ -39,15 +38,10 @@ mock.module('../channels/install-store', () => ({
   ...realInstallStore,
   loadSlackTokenForProject: async () => 'xoxb-test',
 }));
-mock.module('../shared/jwt-verify', () => ({
-  // One synthetic Supabase session for the project owner. The decision's
-  // caller, not the JWT machinery, is the subject here.
-  verifySupabaseJwt: async (token: string) =>
-    token === 'relay-owner-session'
-      ? { ok: true, userId: OWNER, email: 'relay-owner@example.test', payload: {} }
-      : { ok: false, reason: 'invalid-signature' },
-  decodeSupabaseJwtPayload: () => null,
-}));
+// Single-user fork: the bearer below resolves to the fixed owner
+// (shared/owner.ts); the decision's caller, not any JWT machinery, is the
+// subject here.
+import { OWNER_USER_ID } from '../shared/owner';
 
 const { app } = await import('../index');
 

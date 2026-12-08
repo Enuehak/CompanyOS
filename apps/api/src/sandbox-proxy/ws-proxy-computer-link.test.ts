@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, mock, setSystemTime, spyOn, te
 import * as deadline from '../projects/sandbox-deadline';
 import * as apiKeys from '../repositories/api-keys';
 import * as accountTokens from '../repositories/account-tokens';
-import * as jwtVerify from '../shared/jwt-verify';
 import * as previewOwnership from '../shared/preview-ownership';
 import * as backend from './backend';
 import type { PreviewWsData } from './ws-proxy';
@@ -130,10 +129,6 @@ beforeEach(() => {
   ownerComputers = [TUNNEL];
 
   extend = spyOn(deadline, 'extendSandboxDeadline').mockImplementation((async () => {}) as Extend);
-  spyOn(jwtVerify, 'verifySupabaseJwt').mockImplementation((async (token: string) =>
-    token === PERSON_JWT
-      ? { ok: true, userId: OWNER, email: 'owner@example.test', payload: {} }
-      : { ok: false, reason: 'invalid-signature' }) as never);
   spyOn(accountTokens, 'validateAccountToken').mockImplementation((async (token: string) =>
     token === SESSION_BOUND_PAT ? { isValid: true, userId: OWNER, sessionId: 'sess-1' } : { isValid: false }) as never);
   // A `kortix_tnl_` token is not an API key: the generic path refuses it.
@@ -314,7 +309,7 @@ describe('the computer must be the private session owner\'s', () => {
 });
 
 describe('only a computer may link', () => {
-  test('a person (JWT) on /kortix/link: 403', async () => {
+  test('a person (any non-machine bearer is the owner) on /kortix/link: 403', async () => {
     expect(await upgrade({ headers: {}, query: `?ticket=${TICKET}&token=${PERSON_JWT}` })).toEqual({
       ok: false,
       status: 403,

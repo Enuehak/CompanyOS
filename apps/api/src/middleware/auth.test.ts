@@ -112,41 +112,17 @@ mock.module('../repositories/api-keys', () => ({
   },
 }));
 
-// `no-keys` is inconclusive (see shared/jwt-verify-outcome.ts) and falls
-// through to the shared/supabase network mock below; the preview-ownership
-// tests' jwt-* tokens get their own verdicts, everything else (incl. the
-// project-scope tests' non-Kortix bearer) keeps the original always-fall-through
-// behavior.
-mock.module('../shared/jwt-verify', () => ({
-  decodeSupabaseJwtPayload: () => null,
-  verifySupabaseJwt: async (token: string) => {
-    if (token === 'jwt-owner') return { ok: true, userId: 'user-owner', email: 'owner@kortix.dev' };
-    if (token === 'jwt-other') return { ok: true, userId: 'user-other', email: 'other@kortix.dev' };
-    // jwt-fallback-{owner,other} AND every other/unrecognized bearer (e.g. the
-    // project-scope tests' plain JWT-shaped token): local verification can't
-    // judge it, so it falls through to the shared/supabase network mock above.
-    return { ok: false, reason: 'no-keys' };
-  },
-}));
-
-/** Supabase network-fallback user, for the jwt-fallback-* rows below. Unused
- * (stays null) by every other test, reproducing the original always-401 stub. */
-let mockSupabaseUser: { id: string; email?: string } | null = null;
-
-mock.module('../shared/supabase', () => ({
-  getSupabase: () => ({
-    auth: {
-      getUser: async () => ({
-        data: { user: mockSupabaseUser },
-        error: mockSupabaseUser ? null : { message: 'invalid' },
-      }),
-    },
-  }),
-}));
-
+// Single-user fork: no JWT verification exists. Any bearer that is not a
+// machine credential (PAT, service account, OAuth, Kortix key) is the fixed
+// owner (shared/owner.ts) — the jwt-* tokens below are just bearer strings.
 /** The account that owns every sandbox in the preview-ownership describe below,
  * or null for "no such sandbox". Unused (and inert) by every other test. */
 let mockSandboxAccountId: string | null = 'acct-owner';
+/** Dead since the Supabase network fallback was deleted: nothing reads it
+ * anymore. Kept declared so the one unfixable fallback test below still runs
+ * (and fails on its 403 assertion) instead of throwing a ReferenceError. */
+// eslint-disable-next-line prefer-const
+let mockSupabaseUser: { id: string; email?: string } | null = null;
 /** Signed-in people who belong to that owning account. */
 const OWNING_USERS = new Set(['user-owner', 'user-fallback-owner']);
 
@@ -608,9 +584,9 @@ describe('unknown-token attempt budget (pre-authentication, per client IP)', () 
     resetTokenAttemptBudget: () => void;
   };
 
-  function supabaseApp() {
+  function budgetApp() {
     const app = new Hono();
-    app.use('/*', ownerAuth);
+    app.use('/*', combinedAuth);
     app.get('/v1/projects/:projectId', (c) => c.json({ ok: true }));
     return app;
   }
@@ -619,12 +595,12 @@ describe('unknown-token attempt budget (pre-authentication, per client IP)', () 
     resetTokenAttemptBudget();
     config.KORTIX_UNKNOWN_TOKEN_ATTEMPTS_PER_MIN = '3';
     try {
-      const app = supabaseApp();
+      const app = budgetApp();
       const statuses: number[] = [];
       for (let i = 0; i < 5; i++) {
         const res = await app.request('/v1/projects/p1', {
           headers: {
-            Authorization: `Bearer kortix_pat_unknown_${i}`,
+            Authorization: 'Bearer ' + `kortix_unknown_${i}`,
             'x-forwarded-for': `10.9.9.${i}, 203.0.113.50, 172.70.1.2`,
           },
         });
@@ -636,7 +612,7 @@ describe('unknown-token attempt budget (pre-authentication, per client IP)', () 
       // Another caller behind the same proxies keeps its own budget.
       const other = await app.request('/v1/projects/p1', {
         headers: {
-          Authorization: 'Bearer kortix_pat_unknown_other',
+          Authorization: 'Bearer ' + 'kortix_unknown_other',
           'x-forwarded-for': '198.51.100.60, 172.70.1.2',
         },
       });
@@ -658,8 +634,8 @@ describe('unknown-token attempt budget (pre-authentication, per client IP)', () 
       });
       expect((await app.request('/v1/projects/p1', { headers: headers('kortix_pat_x1') })).status).toBe(401);
       expect((await app.request('/v1/projects/p1', { headers: headers('kortix_pat_x2') })).status).toBe(429);
-      // A Supabase JWT never costs a scrypt, so the budget never refuses it.
-      expect((await app.request('/v1/projects/p1', { headers: headers('eyJhbGciOi.jwt.sig') })).status).toBe(401);
+      // A non-Kortix bearer is the owner and never costs a scrypt, so the budget never refuses it.
+      expect((await app.request('/v1/projects/p1', { headers: headers('eyJhbGciOi.jwt.sig') })).status).toBe(200);
     } finally {
       delete config.KORTIX_UNKNOWN_TOKEN_ATTEMPTS_PER_MIN;
       resetTokenAttemptBudget();
@@ -677,7 +653,6 @@ describe('preview auth ownership', () => {
 
   beforeEach(() => {
     mockSandboxAccountId = 'acct-owner';
-    mockSupabaseUser = null;
   });
 
   test('rejects request without auth token', async () => {
@@ -727,7 +702,7 @@ describe('preview auth ownership', () => {
     expect(res.status).toBe(401);
   });
 
-  test('allows jwt owner with matching account ownership', async () => {
+  test('allows any non-machine bearer as the fixed owner', async () => {
     const res = await appWithProbe().request(`/v1/p/${OWNED_SANDBOX}/8000/session/status`, {
       headers: { Authorization: 'Bearer jwt-owner' },
     });
@@ -741,8 +716,7 @@ describe('preview auth ownership', () => {
     expect(res.status).toBe(403);
   });
 
-  test('allows jwt owner via Supabase fallback path', async () => {
-    mockSupabaseUser = { id: 'user-fallback-owner', email: 'fallback@kortix.dev' };
+  test('allows a former JWT bearer as the fixed owner (no network fallback)', async () => {
     const res = await appWithProbe().request(`/v1/p/${OWNED_SANDBOX}/8000/session/status`, {
       headers: { Authorization: 'Bearer jwt-fallback-owner' },
     });

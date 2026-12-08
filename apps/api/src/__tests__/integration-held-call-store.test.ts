@@ -8,7 +8,7 @@
  * unscoped PAT keeps the carry-over. No approvals or review read returns the
  * held input.
  */
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { accountMembers, connectorCalls, connectorConnections, connectorHeldCalls, connectors } from '@kortix/db';
 import { eq, sql } from 'drizzle-orm';
 import type { GatewayAction, GatewayConnector, GatewayDeps } from '../connectors/gateway';
@@ -22,15 +22,11 @@ import { deleteFromView, insertIntoView } from './helpers/compat-views';
 import { removeSeeded, seedProject, seedSession, type SeededProject } from './helpers/integration-fixtures';
 import { createAccountToken } from '../repositories/account-tokens';
 
+// Single-user fork: every bearer is the fixed owner (shared/owner.ts). No JWT
+// verification happens; the session token below is just a bearer placeholder.
+import { OWNER_USER_ID } from '../shared/owner';
 const HUMAN_SESSION = 'held-call-store-human-session';
-const humanUserId = crypto.randomUUID();
-mock.module('../shared/jwt-verify', () => ({
-  verifySupabaseJwt: async (token: string) =>
-    token === HUMAN_SESSION
-      ? { ok: true, userId: humanUserId, email: 'held-call-store@example.test', payload: {} }
-      : { ok: false, reason: 'invalid-signature' as const },
-  decodeSupabaseJwtPayload: () => null,
-}));
+const humanUserId = OWNER_USER_ID;
 
 const { app } = await import('../index');
 const { makeDbGatewayDeps } = await import('../connectors/db-deps-gateway');
@@ -64,6 +60,9 @@ const ACTION: GatewayAction = {
   risk: 'write',
   binding: { kind: 'openapi', method: 'POST', path: '/v1/charges', server: 'https://billing.example.test' },
 };
+// NOTE: callerAuthType stays 'supabase' — approval-authority only treats
+// 'supabase'/PAT callers as human. Owner ('owner') needs a production fix
+// there first; this helper feeds the lib directly, not through HTTP auth.
 const asOwner = async (): Promise<ApprovalCaller> => ({
   isManager: true,
   callerUserId: humanUserId,

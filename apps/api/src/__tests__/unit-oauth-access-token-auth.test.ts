@@ -95,11 +95,6 @@ mock.module('../repositories/account-tokens', () => ({
   validateAccountToken: async () => ({ isValid: false, error: 'invalid' }),
 }));
 
-mock.module('../shared/jwt-verify', () => ({
-  decodeSupabaseJwtPayload: () => null,
-  verifySupabaseJwt: async () => ({ ok: false }),
-}));
-
 mock.module('../shared/supabase', () => ({
   getSupabase: () => ({
     auth: {

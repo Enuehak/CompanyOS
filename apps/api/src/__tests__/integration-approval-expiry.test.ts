@@ -5,7 +5,7 @@
  * (status `expired`, resolved_at, one audit event). The clock is the database's:
  * rows are seeded with `expires_at` in the past, nothing sleeps.
  */
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
   accountMembers,
   auditEvents,
@@ -23,15 +23,11 @@ import { db } from '../shared/db';
 import { deleteFromView, insertIntoView } from './helpers/compat-views';
 import { removeSeeded, seedProject, type SeededProject } from './helpers/integration-fixtures';
 
+// Single-user fork: every bearer is the fixed owner (shared/owner.ts). No JWT
+// verification happens; the session token below is just a bearer placeholder.
+import { OWNER_USER_ID } from '../shared/owner';
 const HUMAN_SESSION = 'approval-expiry-human-session';
-const humanUserId = crypto.randomUUID();
-mock.module('../shared/jwt-verify', () => ({
-  verifySupabaseJwt: async (token: string) =>
-    token === HUMAN_SESSION
-      ? { ok: true, userId: humanUserId, email: 'approval-expiry@example.test', payload: {} }
-      : { ok: false, reason: 'invalid-signature' as const },
-  decodeSupabaseJwtPayload: () => null,
-}));
+const humanUserId = OWNER_USER_ID;
 
 const { app } = await import('../index');
 const { runApprovalExpiryTick } = await import('../worker/jobs/approval-expiry');
@@ -42,6 +38,9 @@ let sessionId = '';
 let expiredId = '';
 let liveId = '';
 
+// NOTE: callerAuthType stays 'supabase' — approval-authority only treats
+// 'supabase'/PAT callers as human. Owner ('owner') needs a production fix
+// there first; this helper feeds the lib directly, not through HTTP auth.
 const asOwner = async (): Promise<ApprovalCaller> => ({
   isManager: true,
   callerUserId: humanUserId,

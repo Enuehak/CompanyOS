@@ -91,21 +91,10 @@ mock.module('../oauth/access-token', () => ({
   },
 }));
 
-mock.module('../shared/jwt-verify', () => ({
-  decodeSupabaseJwtPayload: () => null,
-  verifySupabaseJwt: async (t: string) => {
-    if (t === 'jwt-owner') return { ok: true, userId: 'user-owner' };
-    if (t === 'jwt-other') return { ok: true, userId: 'user-other' };
-    if (t === 'jwt-fallback') return { ok: false, reason: 'no-keys' };
-    if (t === 'jwt-unknown-kid') return { ok: false, reason: 'no-key-for-kid' };
-    // Prod on 2026-09-15: JWKS publishes an ES256 key while GoTrue still signs
-    // access tokens with the legacy HS256 secret.
-    if (t === 'jwt-hs256') return { ok: false, reason: 'unsupported-alg:HS256' };
-    if (t === 'jwt-expired') return { ok: false, reason: 'expired' };
-    if (t === 'jwt-bad-signature') return { ok: false, reason: 'bad-signature' };
-    return { ok: false, reason: 'invalid' };
-  },
-}));
+// Single-user fork: no JWT verification exists. Any bearer that is not a
+// machine credential is the fixed owner (shared/owner.ts); the jwt-* tokens
+// below are just bearer strings.
+import { OWNER_USER_ID } from '../shared/owner';
 
 mock.module('../shared/supabase', () => ({
   getSupabase: () => ({
@@ -216,9 +205,9 @@ describe('authenticatePreviewPrincipalDetailed — which credentials prove a pri
     expect(await principalId('kortix_oat_revoked')).toBeNull();
   });
 
-  // ── Supabase JWT ───────────────────────────────────────────────────────────
-  test('accepts a JWT owner via local verify', async () => {
-    expect(await principalId('jwt-owner')).toBe('user-owner');
+  // ── Former Supabase JWT (any non-machine bearer is the fixed owner) ─────
+  test('accepts any non-machine bearer as the fixed owner', async () => {
+    expect(await principalId('jwt-owner')).toBe(OWNER_USER_ID);
   });
   test('rejects a JWT user without access', async () => {
     expect(await principalId('jwt-other')).toBeNull();
@@ -336,10 +325,10 @@ describe('a proven preview credential names its caller in the request audit', ()
     });
   });
 
-  test('a Supabase session is the human user', async () => {
+  test('the fixed owner is the human user', async () => {
     const { result, principal } = await principalAfter('jwt-owner');
-    expect(result).toMatchObject({ userId: 'user-owner', principalKind: 'user' });
-    expect(principal).toMatchObject({ actorType: 'human', actorUserId: 'user-owner', authMethod: { kind: 'jwt' } });
+    expect(result).toMatchObject({ userId: OWNER_USER_ID, principalKind: 'user' });
+    expect(principal).toMatchObject({ actorType: 'human', actorUserId: OWNER_USER_ID, authMethod: { kind: 'owner' } });
   });
 
   test('a user refused on another sandbox is still named', async () => {

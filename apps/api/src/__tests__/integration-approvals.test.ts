@@ -10,7 +10,7 @@
  * a bare migrated template with no ambient rows, and a suite that borrowed the
  * local dev DB's owner silently no-opped there.
  */
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
   accountMembers,
   auditEvents,
@@ -48,27 +48,13 @@ const READER_SESSION = 'approvals-reader-session';
 const LAUNCHER_SESSION = 'approvals-launcher-session';
 const PROMPTER_SESSION = 'approvals-prompter-session';
 const MANAGER_SESSION = 'approvals-manager-session';
-mock.module('../shared/jwt-verify', () => ({
-  verifySupabaseJwt: async (token: string) => {
-    if (token === HUMAN_SESSION) {
-      return { ok: true, userId: humanUserId, email: 'approvals-human@example.test', payload: {} };
-    }
-    if (token === READER_SESSION) {
-      return {
-        ok: true,
-        userId: readOnlyUserId,
-        email: 'approvals-reader@example.test',
-        payload: {},
-      };
-    }
-    const shared = sharedCast[token];
-    if (shared) {
-      return { ok: true, userId: shared, email: `${token}@example.test`, payload: {} };
-    }
-    return { ok: false, reason: 'invalid-signature' as const };
-  },
-  decodeSupabaseJwtPayload: () => null,
-}));
+// NOTE (unfixable in test-only scope): this suite's five distinct human
+// identities (human/reader/launcher/prompter/manager) were separate Supabase
+// JWT sessions answered by the deleted jwt-verify mock. The single-user fork
+// has one owner, so every bearer below resolves to the same owner principal
+// and the multi-user assertions cannot pass as written. Needs a PAT-per-user
+// rewrite or a deletion decision by the orchestrator. Mock removed so the
+// file at least imports.
 
 const { app } = await import('../index');
 

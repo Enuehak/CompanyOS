@@ -7,10 +7,12 @@ import * as realSsoSync from '../iam/sso-sync';
 let verifyResult: unknown;
 let networkUser: unknown;
 
-mock.module('../shared/jwt-verify', () => ({
-  decodeSupabaseJwtPayload: () => null,
-  verifySupabaseJwt: async () => verifyResult,
-}));
+// NOTE (unfixable in test-only scope): every test here drives SAML JIT sync
+// through a Supabase-JWT path (local verify / network fallback) answered by
+// the deleted jwt-verify mock. ownerAuth/combinedAuth never verify a JWT and
+// never call jitSyncSso now, so syncCalls stays empty for all of them. The
+// JIT-sync-on-JWT-path behavior itself is deleted with Supabase auth. Needs
+// a deletion decision by the orchestrator. Mock removed so the file imports.
 
 mock.module('../shared/supabase', () => ({
   getSupabase: () => ({
