@@ -22,7 +22,7 @@ beforeAll(async () => {
   await db.unsafe(`CREATE SCHEMA kortix;
     CREATE TABLE kortix.account_members (user_id uuid, account_id uuid, joined_at timestamptz DEFAULT now());
     CREATE TABLE kortix.account_tokens (account_id uuid, user_id uuid, name text, public_key text UNIQUE, secret_key_hash text);
-    INSERT INTO kortix.account_members VALUES ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', now());`);
+    INSERT INTO kortix.account_members VALUES ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', now());`);
 });
 afterAll(async () => {
   await db.end();
@@ -61,7 +61,7 @@ test('failed mint cannot delete existing tokens', async () => {
     expect((await db`SELECT public_key FROM kortix.account_tokens ORDER BY public_key`).map(r => r.public_key)).toEqual([survivor, 'pk_other']);
   } finally {
     server.stop(true);
-    await db`INSERT INTO kortix.account_members (user_id, account_id) VALUES ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002')`;
+    await db`INSERT INTO kortix.account_members (user_id, account_id) VALUES ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001')`;
   }
 });
 test('mint returns separate row identity and credential with a matching stored hash', async () => {

@@ -7,13 +7,12 @@
 -- (or deleting a loser row) are left pointing at their old user id and
 -- counted in the NOTICE block at the end.
 --
--- Owner account anchor: there is no fixed owner account id in the codebase
--- (the owner contract is a user id only). The canonical owner account is the
--- OLDEST existing accounts row (same "oldest first" order as
+-- Owner account anchor: the canonical owner account is the OLDEST existing
+-- accounts row (same "oldest first" order as
 -- apps/api/src/accounts/core/account-order.ts). Only when accounts is empty
 -- is a synthetic owner account row created, with the fixed id
--- '00000000-0000-0000-0000-000000000002' in the same reserved range as the
--- owner user id. Other accounts are NOT merged or deleted: merging them
+-- '00000000-0000-0000-0000-000000000001' — the same id as the owner user id
+-- (apps/api/src/shared/owner.ts OWNER_USER_ID). Other accounts are NOT merged or deleted: merging them
 -- would need balance arithmetic plus deleting the loser row (credit_accounts
 -- is keyed by account_id), which the no-deletion rule forbids.
 --
@@ -75,11 +74,11 @@ order by created_at asc, account_id asc
 limit 1;
 
 insert into kortix.accounts (account_id, name)
-select '00000000-0000-0000-0000-000000000002'::uuid, 'Owner'
+select '00000000-0000-0000-0000-000000000001'::uuid, 'Owner'
 where not exists (select 1 from _owner_anchor);
 
 insert into _owner_anchor (account_id)
-select '00000000-0000-0000-0000-000000000002'::uuid
+select '00000000-0000-0000-0000-000000000001'::uuid
 where not exists (select 1 from _owner_anchor);
 
 -- 2. Owner membership anchor: the owner is a super-admin member of the
@@ -257,19 +256,19 @@ end $$;
 -- Forward-only for the user_id remaps: the original user ids are not stored
 -- anywhere by this migration, so they cannot be restored. Down removes only
 -- the anchor rows this migration can prove it created: the synthetic owner
--- account row ('00000000-0000-0000-0000-000000000002', created only when
+-- account row ('00000000-0000-0000-0000-000000000001', created only when
 -- accounts was empty), its owner membership row, and its owner role
 -- assignment. When the canonical owner account pre-existed, down leaves its
 -- owner membership and role rows in place.
 delete from kortix.role_assignments
-where account_id = '00000000-0000-0000-0000-000000000002'::uuid
+where account_id = '00000000-0000-0000-0000-000000000001'::uuid
   and principal_type = 'user'
   and principal_id = '00000000-0000-0000-0000-000000000001'::uuid
   and scope_type = 'account';
 
 delete from kortix.account_memberships
-where account_id = '00000000-0000-0000-0000-000000000002'::uuid
+where account_id = '00000000-0000-0000-0000-000000000001'::uuid
   and user_id = '00000000-0000-0000-0000-000000000001'::uuid;
 
 delete from kortix.accounts
-where account_id = '00000000-0000-0000-0000-000000000002'::uuid;
+where account_id = '00000000-0000-0000-0000-000000000001'::uuid;
