@@ -25,6 +25,7 @@ import { join } from 'node:path';
  * DB URL: $DATABASE_URL, or --target=<env> (reads <ENV>_DB_URL / DATABASE_URL
  * from apps/api/.env so secrets never go through the shell).
  */
+import pg from 'pg';
 import { runner } from 'node-pg-migrate';
 import { LEDGER_TABLE, ledgerExists } from './migration-ledger';
 import { SUPABASE_ROOT_CAS } from '../src/supabase-ca';
@@ -127,6 +128,76 @@ async function autoBaselineIfNeeded(base: Record<string, unknown>, databaseUrl: 
 }
 
 /**
+ * No-auth fork: provision the minimal Supabase Auth stub a fresh database
+ * needs for the bootstrap + baseline to run. Upstream waits up to 120s for
+ * GoTrue to create auth.users; this fork has no GoTrue, so that wait always
+ * times out and the whole migration aborts with an empty kortix schema.
+ *
+ * Only provisions when auth.users is absent — on a managed Supabase database
+ * GoTrue owns the auth schema and this is a no-op. The stub holds no data:
+ * the fork authenticates as one fixed owner, never via auth.users. The
+ * baseline's FKs to auth.users(id) and its auth.uid()/auth.role() RLS
+ * policies only need the objects to exist (later migrations rewrite the
+ * policies to the owner principal).
+ *
+ * Idempotent: every statement is IF NOT EXISTS / OR REPLACE, and role
+ * creation tolerates a migrating user without CREATEROLE (the operator can
+ * pre-create anon/authenticated/service_role instead).
+ */
+async function ensureNoAuthStub(client: pg.Client): Promise<void> {
+  const { rows: [r] } = await client.query<{ ok: boolean }>(
+    "select to_regclass('auth.users') is not null as ok",
+  );
+  if (r?.ok) return; // GoTrue (or an earlier stub) already owns auth.users.
+
+  console.log('[migrate] no GoTrue found — provisioning the no-auth stub (auth.users + uid()/role()).');
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    try {
+      await client.query(`DO $$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN
+          CREATE ROLE ${role} NOLOGIN;
+        END IF;
+      END $$;`);
+    } catch (err) {
+      console.warn(`[migrate] could not create role ${role} (${(err as Error)?.message ?? err}) — pre-create it manually if the bootstrap needs it.`);
+    }
+  }
+  await client.query('CREATE SCHEMA IF NOT EXISTS auth');
+  await client.query(`CREATE TABLE IF NOT EXISTS auth.users (
+    id uuid PRIMARY KEY,
+    email text,
+    encrypted_password text,
+    email_confirmed_at timestamptz,
+    created_at timestamptz DEFAULT now(),
+    updated_at timestamptz DEFAULT now(),
+    raw_user_meta_data jsonb,
+    raw_app_meta_data jsonb,
+    is_super_admin boolean DEFAULT false
+  )`);
+  await client.query(`CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$`);
+  await client.query(`CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'authenticated'::text $$`);
+  // The bootstrap and baseline resolve auth.* objects; the migrating user
+  // needs USAGE on the schema even when it did not create it.
+  const { rows: [me] } = await client.query<{ user: string }>('SELECT current_user AS user');
+  if (me?.user) {
+    await client.query(`GRANT USAGE ON SCHEMA auth TO "${me.user}"`);
+    // The bootstrap installs a trigger ON auth.users, which needs TRIGGER
+    // privilege on the table. The stub table may pre-date this fork (created
+    // by another owner), so grant explicitly instead of relying on ownership.
+    await client.query(`GRANT ALL ON TABLE auth.users TO "${me.user}"`);
+  }
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    try {
+      await client.query(`GRANT USAGE ON SCHEMA auth TO ${role}`);
+      await client.query(`GRANT ALL ON TABLE auth.users TO ${role}`);
+    } catch {
+      // Role may not exist when CREATEROLE was unavailable; the bootstrap
+      // GRANTs below will fail loudly if the role is actually needed.
+    }
+  }
+}
+
+/**
  * Self-host only: install the NON-kortix prerequisites (public credit RPCs,
  * the welcome-email webhook trigger, storage buckets, and a minimal
  * basejump.account_user STUB the baseline's RLS policies still reference —
@@ -149,17 +220,10 @@ async function autoBaselineIfNeeded(base: Record<string, unknown>, databaseUrl: 
  */
 async function selfHostBootstrapIfFresh(databaseUrl: string): Promise<void> {
   await withClient(databaseUrl, async (client) => {
-    const deadline = Date.now() + 120_000;
-    for (;;) {
-      const { rows: [r] } = await client.query<{ ok: boolean }>(
-        "select to_regclass('auth.users') is not null as ok",
-      );
-      if (r?.ok) break;
-      if (Date.now() > deadline) {
-        throw new Error('timed out waiting for auth.users — is Supabase Auth (GoTrue) running?');
-      }
-      await new Promise((res) => setTimeout(res, 2000));
-    }
+    // No-auth fork: provision the stub instead of waiting for GoTrue (see
+    // ensureNoAuthStub). The trigger below installs on the stub table; it
+    // never fires because nothing writes to auth.users in this fork.
+    await ensureNoAuthStub(client);
 
     const { rows: [present] } = await client.query<{ basejump: boolean; managed: boolean }>(
       "select to_regclass('basejump.account_user') is not null as basejump, to_regclass('kortix.accounts') is not null as managed",
@@ -176,6 +240,7 @@ async function selfHostBootstrapIfFresh(databaseUrl: string): Promise<void> {
     const text = readFileSync(BOOTSTRAP_SQL, 'utf-8');
     let applied = 0;
     let skippedStorage = 0;
+    let skippedExtensions = 0;
     // drizzle separates statements with this sentinel; we can't split on ';'
     // because function bodies contain semicolons. Run every statement on the
     // SAME session so the leading `SET check_function_bodies = false` persists.
@@ -197,11 +262,19 @@ async function selfHostBootstrapIfFresh(databaseUrl: string): Promise<void> {
           skippedStorage++;
           continue;
         }
+        // No-auth fork: Supabase-only extensions (pg_net, pg_cron) do not
+        // exist in a stock Postgres build. Skip their CREATE EXTENSION
+        // statements; the welcome webhook they power has no GoTrue trigger
+        // source here anyway (see ensureNoAuthStub).
+        if (/extension .* is not available/i.test(msg)) {
+          skippedExtensions++;
+          continue;
+        }
         console.error(`[migrate] bootstrap statement failed:\n${stmt.slice(0, 300)}`);
         throw err;
       }
     }
-    console.log(`[migrate] bootstrap complete (${applied} statements applied, ${skippedStorage} storage statements skipped).`);
+    console.log(`[migrate] bootstrap complete (${applied} statements applied, ${skippedStorage} storage statements skipped, ${skippedExtensions} unavailable-extension statements skipped).`);
   });
 }
 
