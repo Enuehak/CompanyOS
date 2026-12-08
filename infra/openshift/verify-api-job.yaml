@@ -1,0 +1,108 @@
+# Kortix API verification Job — OpenShift, namespace enuehak-dev.
+# NOT a deployment: it typechecks apps/api and runs the auth-removal test
+# slice, then exits. Apply it only when you want to run this verification.
+#
+# How to run (namespace enuehak-dev):
+#   1. oc apply -n enuehak-dev -f infra/openshift/verify-api-job.yaml
+#   2. POD=$(oc get pods -n enuehak-dev -l job-name=kortix-verify-api \
+#        -o jsonpath='{.items[0].metadata.name}')
+#   3. oc cp -n enuehak-dev . "$POD:/work" -c verify-api
+#        (copy from the repo root on branch personal/no-auth, .git included)
+#   4. oc exec -n enuehak-dev "$POD" -c verify-api -- touch /work/.code-ready
+#   5. oc logs -n enuehak-dev job/kortix-verify-api -f
+#   6. oc delete -n enuehak-dev job/kortix-verify-api
+#
+# Notes:
+# - The container waits up to 10 minutes for /work/.code-ready, because a
+#   Job pod starts before the code is copied in. The marker proves the
+#   `oc cp` finished; starting on a half-copied tree would fail mid-install.
+# - Image node:22-slim matches the repo: apps/web engines node 22.x and the
+#   Dockerfiles use FROM node:22-slim. pnpm 8.11.0 matches the root
+#   packageManager field. bun 1.4.4 matches the engines pin in
+#   apps/kortix-sandbox-agent-server/package.json; bun is required because
+#   the test slice imports from 'bun:test', which node cannot run.
+# - pnpm and bun install into /tmp (npm --prefix), never into the read-only
+#   root filesystem, and run as the arbitrary UID the restricted SCC
+#   injects (no runAsUser, runAsNonRoot: true). No corepack shim is used:
+#   `corepack enable` writes into /usr/local/bin, which a non-root UID
+#   cannot write.
+# - Requests are best-effort small (the cluster CPU quota may be full);
+#   limits are the real ceiling pnpm install + tsgo need. AGENTS.md
+#   measured cold tsgo at 5.0 GB peak, so the memory limit is set above
+#   that; a lower limit risks an OOM kill mid-typecheck.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kortix-verify-api
+  namespace: enuehak-dev
+  labels:
+    app: kortix-verify-api
+    part-of: kortix-verify
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: kortix-verify-api
+        part-of: kortix-verify
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        # runAsUser intentionally unset: the SCC injects the UID.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: verify-api
+          image: node:22-slim
+          imagePullPolicy: IfNotPresent
+          workingDir: /work
+          env:
+            - name: HOME
+              value: /tmp
+            - name: TMPDIR
+              value: /tmp
+            - name: CI
+              value: "true"
+          command:
+            - sh
+            - -c
+            - |
+              set -eux
+              # Wait for the operator to copy the repo in (see header).
+              for _ in $(seq 1 60); do
+                [ -f /work/.code-ready ] && break
+                sleep 10
+              done
+              [ -f /work/.code-ready ] || { echo 'code was not copied: /work/.code-ready missing' >&2; exit 1; }
+              export PATH="/tmp/npm-global/bin:$PATH"
+              npm install -g --prefix=/tmp/npm-global pnpm@8.11.0 bun@1.4.4
+              pnpm install --frozen-lockfile --filter kortix-api
+              cd apps/api
+              pnpm typecheck
+              bun test --isolate src/__tests__/auth-removal.test.ts
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: work
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
