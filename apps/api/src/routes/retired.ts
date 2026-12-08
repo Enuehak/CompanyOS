@@ -121,7 +121,9 @@ export const RETIRED_ROUTES: ReadonlyArray<readonly [method: string, path: strin
   // single-user fork): account members, invites and leave; SAML SSO provider
   // + group mappings; SCIM provisioning tokens; the Enterprise demo toggle.
   // The account itself (create/read) and SCIM user deprovisioning stay.
-  ['ALL', '/v1/accounts/:workspaceId/members'],
+  // The members LIST is NOT retired: the stock web app reads it on every
+  // workspace load, and a personal account answers it with its one member
+  // (`accounts/core/members.ts`). Every other member path is gone.
   ['ALL', '/v1/accounts/:workspaceId/members/:userId'],
   ['ALL', '/v1/accounts/:workspaceId/invites'],
   ['ALL', '/v1/accounts/:workspaceId/invites/:inviteId'],

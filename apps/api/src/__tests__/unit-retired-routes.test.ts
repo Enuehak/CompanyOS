@@ -33,7 +33,7 @@ describe('retired routes', () => {
   test('the table lists every route once', () => {
     const keys = RETIRED_ROUTES.map(([method, path]) => `${method} ${path}`);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys.length).toBe(81);
+    expect(keys.length).toBe(80);
   });
 
   test.each(ROWS)('%s %s answers 410 ENDPOINT_RETIRED', async (method, url) => {
@@ -70,4 +70,20 @@ describe('retired routes', () => {
     );
     expect(missing).toEqual([]);
   });
+
+  // The members LIST is served again (a personal account answers with its
+  // owner), under both of its names. The 410 stub must not answer it any more,
+  // or the stock workspace screen shows a "this endpoint was removed" toast.
+  test.each(['/v1/accounts/x/members', '/v1/workspaces/x/members'])(
+    'the members list at %s is served, not retired',
+    (url) => {
+      const first = (app.routes as RouteRow[]).find(
+        (route) =>
+          (route.method === 'GET' || route.method === 'ALL') &&
+          route.handler.length < 2 &&
+          matches(route.path, url),
+      );
+      expect(first?.handler).not.toBe(gone);
+    },
+  );
 });
