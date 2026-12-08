@@ -4363,21 +4363,21 @@
   },
   "noAgentHome": {
     "setup": {
-      "title": "Set up Kortix in this repository",
-      "body": "Paste the setup prompt into Claude Code, Codex or Cursor in your clone. Chat opens here when <code>kortix.yaml</code> lands on <code>{branch}</code>."
+      "title": "이 저장소에서 Kortix를 설정하세요",
+      "body": "복제한 저장소에서 Claude Code, Codex, Cursor에 설정 프롬프트를 붙여 넣으세요. <code>kortix.yaml</code>이 <code>{branch}</code>에 올라오면 여기서 대화가 열립니다."
     },
-    "defaultBranch": "the default branch",
-    "copy": "Copy setup prompt",
-    "copied": "Copied",
-    "copyFailed": "Could not copy the prompt",
-    "docs": "Setup guide",
+    "defaultBranch": "기본 브랜치",
+    "copy": "설정 프롬프트 복사",
+    "copied": "복사됨",
+    "copyFailed": "프롬프트를 복사하지 못했습니다",
+    "docs": "설정 안내",
     "noAccess": {
-      "title": "No agents available to you",
-      "body": "Anyone who manages this workspace can give you access."
+      "title": "사용할 수 있는 에이전트가 없습니다",
+      "body": "이 워크스페이스를 관리하는 사람이 접근 권한을 줄 수 있습니다."
     },
     "empty": {
-      "title": "No agents in this workspace",
-      "body": "Declare one in kortix.yaml, or create one with New agent."
+      "title": "이 워크스페이스에 에이전트가 없습니다",
+      "body": "kortix.yaml에 하나를 선언하거나, 새 에이전트로 만드세요."
     }
   },
   "announcements": {
@@ -21376,7 +21376,7 @@
       "textc2b0576b422f": "Member 1, Member 2, Member 3",
       "text5afaa091082e": "Anyone with access can read and continue it.",
       "textc0711810e523": "· group · 3 people",
-      "textd4f3b190bd0a": "Describe your goal",
+      "textd4f3b190bd0a": "무엇을 할까요?",
       "textf7970f23e75a": "Connect your tools",
       "text7cd6cab876ac": "Automate work 24/7",
       "text4cbca26b3b61": "Share with your team",
