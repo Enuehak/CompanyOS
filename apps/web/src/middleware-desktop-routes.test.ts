@@ -5,7 +5,15 @@ import { NextRequest } from 'next/server';
 
 import { middleware } from './middleware';
 
-const source = readFileSync(join(import.meta.dir, 'middleware.ts'), 'utf8');
+// The Windows runner checks the tree out with CRLF line endings, so the
+// source read below carries `\r\n`; normalize to `\n` before matching
+// multi-line literals (the `/` gate assertion), which are written with `\n`.
+// Single-line matches are unaffected, but normalizing once keeps every
+// assertion below line-ending agnostic.
+const source = readFileSync(join(import.meta.dir, 'middleware.ts'), 'utf8').replace(
+  /\r\n/g,
+  '\n',
+);
 // apps/web/src -> apps/desktop-electron/src/nav-rules.js, the Electron shell's
 // navigation rules. Its comment above APP_PATH_PREFIXES states the list MUST
 // equal DESKTOP_ALLOWED_ROUTES in apps/web/src/middleware.ts, and
