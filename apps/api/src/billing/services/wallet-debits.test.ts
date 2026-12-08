@@ -84,11 +84,14 @@ for (const [name, operation] of [['debit', debitAndCheckAutoTopup], ['settle', s
     billingEnabled = false;
     config.KORTIX_BILLING_INTERNAL_ENABLED = false;
     const result = await operation(input);
-    expect(result).toEqual(
+    // The two operations return different shapes (a settle adds `overdraft`),
+    // and a union-typed `expect` only accepts the first one's literal, so the
+    // received value is widened before the shape is compared.
+    const expected =
       name === 'debit'
         ? { amount: 1, balance: 0, transactionId: '', replayed: true }
-        : { amount: 1, balance: 0, transactionId: '', replayed: true, overdraft: false },
-    );
+        : { amount: 1, balance: 0, transactionId: '', replayed: true, overdraft: false };
+    expect(result as unknown).toEqual(expected);
     expect(calls).toEqual([]);
     expect(zeroAlerts).toEqual([]);
   });

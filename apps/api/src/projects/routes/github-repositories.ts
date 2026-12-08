@@ -101,7 +101,8 @@ async function resolveGitHubWriteTarget(
     return {
       error: 'Selected GitHub installation is not connected to this account',
       status: 409,
-      install_url: await createGitHubInstallationInstallUrl(scope.accountId, scope.userId),
+      install_url:
+        (await createGitHubInstallationInstallUrl(scope.accountId, scope.userId)) ?? undefined,
     };
   }
   if (owner.toLowerCase() !== installation.ownerLogin.toLowerCase()) {
@@ -492,7 +493,7 @@ export function registerGithubRepositoriesRoutes(): void {
           message,
           authorName: normalizeString(body.author_name ?? body.authorName) ?? undefined,
           authorEmail: normalizeString(body.author_email ?? body.authorEmail) ?? undefined,
-          auth: { token: token.token },
+          auth: { token: token.token, source: 'app_installation' },
         });
         return c.json({
           account_id: scope.accountId,
@@ -595,7 +596,7 @@ export function registerGithubRepositoriesRoutes(): void {
           base,
           body: prBody,
           draft,
-          auth: { token: token.token },
+          auth: { token: token.token, source: 'app_installation' },
         });
         return c.json({
           account_id: scope.accountId,

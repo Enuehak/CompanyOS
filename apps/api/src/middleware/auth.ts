@@ -155,7 +155,17 @@ async function resolveOwnerAuth(c: Context, next: Next) {
       await applyOAuthAccessTokenPrincipal(c, token);
       return next();
     }
-    if (isKortixToken(token) && sandboxTokenPathAllowed(asLegacyWorkspaceRoute(c.req.path))) return resolveSandboxToken(c, next, token);
+    if (isKortixToken(token)) {
+      // A machine credential is valid on the routes its own kind may reach and
+      // on nowhere else. Off that allowlist it is REFUSED, never promoted to
+      // the owner: falling through here let a sandbox key act as the person on
+      // every route of the API.
+      if (sandboxTokenPathAllowed(asLegacyWorkspaceRoute(c.req.path))) {
+        return resolveSandboxToken(c, next, token);
+      }
+      auditLoginFail({ c, reason: 'credential_off_allowlist', authType: 'apiKey' });
+      throw new HTTPException(401, { message: 'This credential may not call this route' });
+    }
   }
   ownerPrincipal(c);
   await next();
