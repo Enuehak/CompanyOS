@@ -1,3 +1,64 @@
+# 개인용 포크 (Personal Fork)
+
+> 이 저장소는 [kortix-ai/CompanyOS](https://github.com/kortix-ai/CompanyOS) v0.18.3
+> (커밋 `ea8cbad3`)를 **개인용 클라우드 코딩 에이전트**로 개조한 포크입니다.
+> 아래 원본 README는 그대로 유지됩니다.
+
+## 변경 요약
+
+| 변경 | 내용 | 근거 |
+| --- | --- | --- |
+| 로그인 없음 | Supabase 로그인 제거. 모든 요청은 고정 단일 사용자 `owner`로 동작 | `apps/api/src/shared/owner.ts` |
+| 공개 주소 보호 | `ACCESS_TOKEN` 환경변수 1개로 게이트. 미설정 시 로컬 전용 모드(모두 통과), 설정 시 `Authorization: Bearer <토큰>` 또는 `access_token` 쿠키 필요 | `apps/api/src/middleware/access-token.ts` |
+| LLM 기본값 | 환경변수로 받은 무료 키 사용, 기본 모델 Gemini (`LLM_GATEWAY_DEFAULT_MODEL` 기본값 `google/gemini-2.5-flash`) | `apps/api/src/config.ts`, `apps/api/src/llm-gateway/credentials/gateway-keys.ts` |
+| 결제·회사·팀 제거 | 내부 과금 게이트 비활성화 (`KORTIX_BILLING_INTERNAL_ENABLED=false`), 회사·팀·결제 관련 코드 제거 대상 (아래 목록, 확정 전) | `apps/api/src/config.ts` |
+| Manus 스타일 UI | 3단 레이아웃(사이드바 · 채팅 · 에이전트 작업 패널) | `apps/web/src/features/manus-shell/manus-three-column-shell.tsx` |
+| OpenShift 루트리스 | 임의 UID로 실행, 포트 8080, `runAsNonRoot: true` | `infra/openshift/` |
+
+## 삭제한 파일 목록 — 확정 전
+
+워커 2·3·4·11의 보고가 아직 없어 삭제가 확정된 파일은 없습니다.
+아래는 조사 초안이며, **확정 전**입니다. 실제 삭제는 각 담당 워커의 보고 후 반영합니다.
+
+| 후보 | 이유 | 담당(예정) |
+| --- | --- | --- |
+| `supabase/` 스택 (auth/Gotrue, rest, realtime, storage, meta, studio, db, Kong, MinIO) | 로그인 제거로 Supabase 인증 불필요 | 워커 4 |
+| `apps/api/src/billing/` (과금 게이트·지갑·장부 서비스) | 개인용이라 과금 없음 | 워커 3 |
+| `apps/web/src/app/[locale]/(app)/settings/` 내 결제·플랜 탭, `redeem/page.tsx` | 결제 UI 제거 | 워커 2 |
+| `apps/web/src/app/[locale]/(auth)/` 로그인·회원가입 페이지 | 로그인 없음 | 워커 2 |
+| 회사·팀 관련 API 라우트 및 웹 페이지 | 단일 사용자라 회사·팀 개념 없음 | 워커 11 |
+
+## 환경변수 (이름만 — 값 절대 기재 금지)
+
+자세한 설명은 [docs/ENV.md](docs/ENV.md)를 보세요.
+
+- `ACCESS_TOKEN` — 공개 주소 보호용 공유 토큰 (미설정 시 로컬 전용)
+- `GEMINI_API_KEY` — Gemini 기본 무료 키 (또는 `GOOGLE_GENERATIVE_AI_API_KEY` / `GOOGLE_API_KEY`)
+- `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `DEEPINFRA_API_KEY`, `COHERE_API_KEY` — 선택 LLM 키
+- `LLM_GATEWAY_DEFAULT_MODEL` — 기본 모델 (기본값 `google/gemini-2.5-flash`)
+- `KORTIX_BILLING_INTERNAL_ENABLED` — `false`로 설정 (과금 비활성화)
+- `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `API_KEY_SECRET` — 기존 필수값 (상세는 `docs/ENV.md`)
+
+## 로컬 실행 방법
+
+```bash
+# 1. 의존성 설치 (최초 1회)
+pnpm install
+
+# 2. 환경변수 설정 (.env.local 등에 — 값을 커밋하지 말 것)
+#    ACCESS_TOKEN=<공유 토큰>
+#    GEMINI_API_KEY=<Gemini 키>
+#    KORTIX_BILLING_INTERNAL_ENABLED=false
+
+# 3. 개발 서버 실행
+pnpm dev
+```
+
+Docker Compose(로컬) 실행은 `scripts/compose/docker-compose.yml`을,
+OpenShift 배포는 [docs/DEPLOY-OPENSHIFT.md](docs/DEPLOY-OPENSHIFT.md)를 보세요.
+
+---
+
 <div align="center">
 
 <picture>
