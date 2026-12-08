@@ -1,0 +1,52 @@
+name: 18 Owner ID consistency
+
+# Personal/no-auth owner ID 일관성 검사 (grep 기반).
+# - 구 owner ID 00000000-0000-0000-0000-000000000002 : 0건이어야 한다
+# - 고정 owner ID 00000000-0000-0000-0000-000000000001 : 존재해야 한다
+# - supabaseAuth 잔재 : 0건이어야 한다
+# - .auth.getUser( 잔재 : 0건이어야 한다
+# 주의: 이 워크플로 파일 자체에 검사 패턴 문자열이 들어 있으므로
+# 검색 대상에서 .github 디렉토리를 제외한다.
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  owner-id-consistency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check owner ID consistency
+        run: |
+          set -e
+          # .github 제외: 이 워크플로 파일 자체가 패턴 문자열을 포함한다.
+          GREP_OPTS="--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.github --exclude-dir=dist --exclude-dir=build --exclude-dir=.next"
+          echo "--- old owner ID (000...002) must be 0 ---"
+          if grep -r $GREP_OPTS -F "00000000-0000-0000-0000-000000000002" .; then
+            echo "::error::Old owner ID 00000000-0000-0000-0000-000000000002 still present"
+            exit 1
+          fi
+          echo "--- fixed owner ID (000...001) must exist ---"
+          if ! grep -rq $GREP_OPTS -F "00000000-0000-0000-0000-000000000001" apps packages; then
+            echo "::error::Fixed owner ID 00000000-0000-0000-0000-000000000001 not found in apps/ or packages/"
+            exit 1
+          fi
+          echo "--- supabaseAuth must be 0 ---"
+          if grep -r $GREP_OPTS -F "supabaseAuth" apps packages; then
+            echo "::error::supabaseAuth remnants still present"
+            exit 1
+          fi
+          echo "--- .auth.getUser( must be 0 ---"
+          if grep -r $GREP_OPTS -F ".auth.getUser(" apps packages; then
+            echo "::error::.auth.getUser( remnants still present"
+            exit 1
+          fi
+          echo "Owner ID consistency OK"

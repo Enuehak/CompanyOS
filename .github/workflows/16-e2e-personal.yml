@@ -1,0 +1,36 @@
+name: 16 E2E personal
+
+# Personal/no-auth E2E: scripts/e2e-personal.sh 를 그대로 실행한다.
+# 스크립트 자체가 pnpm install + web/api 빌드 + dev 서버 기동 +
+# Playwright 스펙(tests/e2e/specs/70-personal-no-auth.spec.ts) 실행까지
+# 수행하므로, 여기서는 별도 pnpm install 단계를 두지 않는다.
+# 스크립트는 가용 램이 부족하면 스스로 중단한다(E2E_MIN_FREE_MB, 기본 2048).
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-personal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.11.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run personal E2E script
+        run: bash scripts/e2e-personal.sh

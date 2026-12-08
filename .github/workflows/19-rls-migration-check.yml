@@ -1,0 +1,92 @@
+name: 19 RLS migration check
+
+# RLS 마이그레이션 검사 (packages/db/migrations 기준).
+# - 이 PR/push에서 바뀐 마이그레이션 파일이 없으면 검사를 건너뛴다
+#   (마이그레이션과 무관한 PR까지 실패시키지 않기 위함).
+# - 바뀐 마이그레이션 중 RLS 관련(파일명에 rls/policy 포함 또는
+#   CREATE POLICY 포함) 파일이 최소 1개 있어야 한다.
+# - 바뀐 마이그레이션 내 auth.role() 사용은 0건이어야 한다
+#   (기존 baseline 마이그레이션의 auth.role()은 검사 대상이 아니다.
+#   personal/no-auth에서는 Supabase Auth를 쓰지 않으므로 신규
+#   마이그레이션은 auth.role()에 의존하면 안 된다).
+# - 마이그레이션 파일명 숫자 prefix가 엄격히 증가하는 순서여야 하고
+#   중복 prefix가 없어야 한다.
+
+on:
+  push:
+    branches: [personal/no-auth]
+  pull_request:
+    branches: [personal/no-auth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rls-migration-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check RLS migrations
+        run: |
+          set -e
+          MIGRATIONS_DIR="packages/db/migrations"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+          fi
+          # base를 구할 수 없으면(수동 실행 등) 직전 커밋과 비교한다.
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            BASE_SHA="HEAD~1"
+          fi
+          CHANGED=$(git diff --name-only --diff-filter=ACMRT "$BASE_SHA" HEAD -- "$MIGRATIONS_DIR" || true)
+          if [ -z "$CHANGED" ]; then
+            echo "No migration files changed - skipping RLS checks."
+            exit 0
+          fi
+          echo "Changed migrations:"
+          echo "$CHANGED"
+          echo "--- new RLS migration must exist among changed files ---"
+          RLS_FOUND=0
+          for f in $CHANGED; do
+            case "$f" in
+              *rls*|*policy*) RLS_FOUND=1 ;;
+            esac
+            if [ -f "$f" ] && grep -qi "CREATE POLICY" "$f"; then
+              RLS_FOUND=1
+            fi
+          done
+          if [ "$RLS_FOUND" -eq 0 ]; then
+            echo "::error::Changed migrations include no RLS migration (no *rls*/*policy* file and no CREATE POLICY)"
+            exit 1
+          fi
+          echo "--- auth.role() must be 0 in changed migrations ---"
+          if echo "$CHANGED" | xargs grep -n "auth\.role()" 2>/dev/null; then
+            echo "::error::auth.role() found in changed migration(s) - personal/no-auth must not depend on Supabase Auth"
+            exit 1
+          fi
+          echo "--- migration filename order must be strictly increasing, no duplicate prefixes ---"
+          python3 - "$MIGRATIONS_DIR" <<'PY'
+          import os, re, sys
+          d = sys.argv[1]
+          files = sorted(f for f in os.listdir(d) if f.endswith((".sql", ".ts")))
+          prefixes = []
+          for f in files:
+              m = re.match(r"^(\d+)", f)
+              if not m:
+                  print(f"::error::Migration file without numeric prefix: {f}")
+                  sys.exit(1)
+              prefixes.append(m.group(1))
+          if len(prefixes) != len(set(prefixes)):
+              print("::error::Duplicate migration numeric prefixes found")
+              sys.exit(1)
+          if prefixes != sorted(prefixes):
+              print("::error::Migration numeric prefixes are not in strictly increasing order")
+              sys.exit(1)
+          print(f"Migration order OK ({len(files)} files)")
+          PY
+          echo "RLS migration check OK"
