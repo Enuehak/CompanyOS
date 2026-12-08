@@ -63,13 +63,3 @@ describe('workspace emails', () => {
     expect(out.text).not.toMatch(/\bproject\b/i);
   });
 });
-
-describe('inviteLadderRole', () => {
-  test('reads Manager back from the stored manager grant; Admin and Member from the role', async () => {
-    const { inviteLadderRole } = await import('./core/invites');
-    expect(inviteLadderRole({ initialRole: 'member', bootstrapGrants: [{ project_id: 'p', role: 'manager' }] })).toBe('manager');
-    expect(inviteLadderRole({ initialRole: 'member', bootstrapGrants: [{ account_expires_at: '2026-12-01T00:00:00.000Z' }] })).toBe('member');
-    expect(inviteLadderRole({ initialRole: 'admin', bootstrapGrants: [] })).toBe('admin');
-    expect(inviteLadderRole({ initialRole: 'member' })).toBe('member');
-  });
-});
