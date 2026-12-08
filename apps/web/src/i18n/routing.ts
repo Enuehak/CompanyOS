@@ -1,4 +1,3 @@
-import { readUnverifiedSession } from '@/lib/supabase/session-cookie';
 import { defaultLocale, locales } from './catalog.mjs';
 
 /**
@@ -14,13 +13,6 @@ export type RoutingLocale = (typeof locales)[number];
 
 export function isRoutingLocale(value: unknown): value is RoutingLocale {
   return typeof value === 'string' && (locales as readonly string[]).includes(value);
-}
-
-function normalizeRoutingLocale(value: unknown): RoutingLocale | null {
-  if (typeof value !== 'string') return null;
-  if (isRoutingLocale(value)) return value;
-  const base = value.toLowerCase().split(/[-_]/)[0];
-  return isRoutingLocale(base) ? base : null;
 }
 
 /** Internal path of a page under the `[locale]` segment. */
@@ -53,10 +45,6 @@ const NON_PAGE_PREFIXES = [
   '/install',
   '/download/',
   '/loops/',
-  '/auth/callback',
-  '/auth/confirm',
-  '/auth/mobile/callback',
-  '/auth/email-link/continue',
 ];
 
 /**
@@ -83,56 +71,6 @@ export function isNonPagePath(pathname: string): boolean {
     if (prefix.endsWith('/')) return pathname.startsWith(prefix);
     return pathname === prefix || pathname.startsWith(`${prefix}/`);
   });
-}
-
-function decodeBase64Url(value: string): string | null {
-  try {
-    const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-    const binary = atob(padded);
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-  } catch {
-    return null;
-  }
-}
-
-function localeFromJwt(token: unknown): RoutingLocale | null {
-  if (typeof token !== 'string') return null;
-  const payload = token.split('.')[1];
-  if (!payload) return null;
-  const json = decodeBase64Url(payload);
-  if (!json) return null;
-  try {
-    const claims = JSON.parse(json) as { user_metadata?: { locale?: unknown } };
-    return normalizeRoutingLocale(claims.user_metadata?.locale);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The profile locale stored in the Supabase session cookie, WITHOUT verifying
- * the token.
- *
- * Use this only to pick the language of a page that is the same for every
- * visitor (static marketing HTML). It is never an identity: a forged cookie
- * can only change the language the forger sees. Protected routes use the
- * verified identity instead. The cookie assembly itself lives in
- * `lib/supabase/session-cookie.ts`.
- */
-export function unverifiedSessionLocale(
-  cookies: ReadonlyArray<{ name: string; value: string }>,
-  cookieName: string,
-): RoutingLocale | null {
-  const session = readUnverifiedSession(cookies, cookieName);
-  if (!session) return null;
-  return (
-    normalizeRoutingLocale(
-      (session.user as { user_metadata?: { locale?: unknown } } | undefined)?.user_metadata
-        ?.locale,
-    ) ?? localeFromJwt(session.access_token)
-  );
 }
 
 export { defaultLocale };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { EXTENSION_ORIGIN } from '@/lib/supabase/panel-cookies';
+import { EXTENSION_ORIGIN } from '@/lib/chrome-panel';
 
 import { readExtensionMessage, sessionIdFromPath } from './panel-channel';
 

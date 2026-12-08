@@ -10,15 +10,15 @@ import { useTranslations as useI18nTranslations } from '@/i18n/use-translations'
  * The trigger shows the workspace, not you: its icon (an emoji if one is set,
  * otherwise the initials `EntityAvatar` derives from the name) and its name, the
  * same treatment the rows inside the switcher use, so the thing you are in looks
- * like the things you can move to. The account rows (Preferences, Log out) sit
+ * like the things you can move to. The account rows (Preferences) sit
  * below the workspace rows.
  *
  * The menu, top to bottom (`workspaceMenuGroups`): "Switch workspace" (the
  * list, with the pending-invitation count, and "Create workspace" at its
  * foot) → "Workspace settings" (`/workspaces/<id>/admin`) → "Invite people"
  * (`project.members.manage`) → Inbox → "Preferences" (the person's own
- * settings overlay; it keeps Mod+,) → "Apps and extensions" → Log out,
- * as a plain row. Rename lives in Workspace settings ›
+ * settings overlay; it keeps Mod+,) → "Apps and extensions".
+ * Rename lives in Workspace settings ›
  * General and Leave in its Danger zone; a person who cannot open Workspace
  * settings gets "Leave {name}" here instead. Appearance lives in Preferences;
  * Download app is a dismissible row at the foot of the sidebar.
@@ -26,8 +26,6 @@ import { useTranslations as useI18nTranslations } from '@/i18n/use-translations'
  * Preferences pokes `useSettingsPanelStore.openSettings('profile')`: this
  * control only renders under `ProjectShell`, which mounts `SettingsPanel` as a
  * sibling, so the overlay opens in place.
- *
- * Log out is shared through `user-menu-shared.tsx` rather than copied.
  *
  * This replaced three controls: a `<Link>` carrying the Kortix mark fused to a
  * separate dropdown trigger carrying the workspace name, plus a user menu in the
@@ -56,7 +54,6 @@ import {
   SidebarMenuItem,
 } from '@kortix/ui/sidebar';
 import { Skeleton } from '@kortix/ui/skeleton';
-import { useLogoutFlow } from '@/features/layout/user-menu-shared';
 import { COMPUTER_SETUP_EVENT } from '@kortix/ui/internal/tunnel/computer-connect';
 import { LocalComputerModal } from '@/features/tunnel/local-computer-modal';
 import { PROJECT_ACTIONS } from '@kortix/sdk';
@@ -89,7 +86,6 @@ import {
   CaretUpDownIcon,
   GearSixIcon as CogOne,
   DoorOpenIcon,
-  SignOutIcon as LogOut,
   PlusIcon,
   PuzzlePieceIcon,
   SlidersHorizontalIcon,
@@ -165,8 +161,6 @@ export function WorkspaceSwitcher({ projectId }: { projectId: string }) {
   const openUserSettings = (tab: SettingsTab) =>
     deferAfterClose(() => useSettingsPanelStore.getState().openSettings(tab));
 
-  const { openConfirm: openLogoutConfirm, dialog: logoutDialog } = useLogoutFlow(deferAfterClose);
-
   // `qk.project.summary(id)` is the canonical `getProject` slot — the same entry
   // the rest of the project shell reads, so naming the workspace here costs no
   // extra request. NOT the projects LIST: that waits on `accounts` first, and
@@ -188,11 +182,13 @@ export function WorkspaceSwitcher({ projectId }: { projectId: string }) {
     return () => sidebar?.holdPeek(false);
   }, [menuOpen, sidebar]);
 
+  // This fork has no sign-out: the `logout` row `workspaceMenuGroups`
+  // (packages/ui) still lists is filtered out here, so it is never offered.
   const menuGroups = workspaceMenuGroups({
     canInvite,
     canOpenSettings,
     canLeave: leave.canLeave,
-  });
+  }).map((group) => group.filter((row) => row !== 'logout'));
   const renderRow = (row: WorkspaceMenuRow): React.ReactNode => {
     switch (row) {
       case 'invite':
@@ -302,13 +298,6 @@ export function WorkspaceSwitcher({ projectId }: { projectId: string }) {
             {t('workspace.appsAndExtensions')}
           </DropdownMenuItem>
         );
-      case 'logout':
-        return (
-          <DropdownMenuItem onClick={openLogoutConfirm} size="sm">
-            <LogOut />
-            {t('workspace.logOut')}
-          </DropdownMenuItem>
-        );
     }
   };
 
@@ -407,8 +396,8 @@ export function WorkspaceSwitcher({ projectId }: { projectId: string }) {
         </SidebarMenuItem>
       </SidebarMenu>
 
-      {/* Siblings of the dropdown, never children — see `useLogoutFlow`. */}
-      {logoutDialog}
+      {/* Sibling of the dropdown, never a child — the leave dialog would be
+          torn down the instant the menu closed if it lived inside it. */}
       {leave.dialog}
 
       <LocalComputerModal

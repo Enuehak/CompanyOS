@@ -528,18 +528,12 @@ const nextConfig = (): NextConfig => ({
         destination: '/workspaces',
         permanent: false,
       },
-      // The paths people type to sign in (KRTX-3154). /auth asks for the
-      // email first and picks sign-in or sign-up itself.
+      // The paths people type to sign in or sign up no longer exist: this
+      // fork has no sign-in. /login, /signin, /sign-in, /sign-up and
+      // /register land on the app's front door instead.
       {
-        source: '/:path(login|signin|sign-in)',
-        destination: '/auth',
-        permanent: false,
-      },
-      // The paths people type to sign up land on /signup, which explains
-      // Kortix and then hands over to /auth with the same query.
-      {
-        source: '/:path(sign-up|register)',
-        destination: '/signup',
+        source: '/:path(login|signin|sign-in|sign-up|register)',
+        destination: '/workspaces/start',
         permanent: false,
       },
       // The per-release changelog moved to /changelog/releases (2026-10-19);

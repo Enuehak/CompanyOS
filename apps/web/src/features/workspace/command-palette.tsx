@@ -100,7 +100,6 @@ import { useLocalizedUiCatalog } from '@kortix/ui/i18n';
 import { useTranslations } from '@/i18n/use-translations';
 import { copyToClipboard } from '@kortix/ui/internal/lib/utils/clipboard';
 import { isDesktop } from '@kortix/ui/internal/lib/desktop';
-import { performSignOut } from '@/lib/auth/perform-sign-out';
 import { isAccountCreationRestricted, isBillingEnabled } from '@/lib/config';
 import { useAdminRole } from '@kortix/ui/internal/hooks/admin/use-admin-role';
 import {
@@ -1027,11 +1026,6 @@ export function CommandPalette() {
   const [diffOpen, setDiffOpen] = useState(false);
   /** The change request whose detail dialog is open, picked on the 'changes' page. */
   const [selectedCrId, setSelectedCrId] = useState<string | null>(null);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  // Never cleared: `performSignOut` ends on a document load, so this component
-  // is discarded rather than re-rendered.
-  const [loggingOut, setLoggingOut] = useState(false);
-
   const [pagePulse, setPagePulse] = useState(false);
   const pagePulseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reopenPaletteRef = useRef(false);
@@ -2305,29 +2299,6 @@ export function CommandPalette() {
     openUpgradeDialog({ reason: 'subscription_required', trigger: 'command_palette' });
   }, [close, openUpgradeDialog]);
 
-  const handleLogout = useCallback(() => {
-    reopenPaletteRef.current = true;
-    close();
-    setLogoutConfirmOpen(true);
-  }, [close]);
-
-  // This used to clear `localStorage` and the IDB cache — two of the four
-  // things a logout owes, missing the React Query cache and the persisted
-  // account selection. It is `performSignOut` now, the same call every other
-  // logout control makes, and it leaves on a DOCUMENT load rather than a
-  // `router.push`: nothing else discards the App Router route cache across an
-  // identity change.
-  const performLogout = useCallback((event: React.MouseEvent) => {
-    // `preventDefault` keeps the confirm dialog UP. The alert dialog closes it on click,
-    // which left the palette gone, the dialog gone, and the unchanged app on
-    // screen for as long as the sign-out took — up to the full step budget when
-    // the network is broken — with nothing saying anything was happening.
-    event.preventDefault();
-    reopenPaletteRef.current = false;
-    setLoggingOut(true);
-    void performSignOut();
-  }, []);
-
   const handleSetTheme = useCallback(
     (newTheme: InterfaceThemeId) => {
       // `<html>` already shows `newTheme` (the highlighted row's preview):
@@ -2495,7 +2466,6 @@ export function CommandPalette() {
       openSessionAudit: handleOpenSessionAudit,
       openSessionBrowser: handleOpenSessionBrowser,
       openSessionFiles: handleOpenSessionFiles,
-      logout: handleLogout,
       openPlan: handleOpenPlan,
       openProviderModal: handleOpenProviderModal,
       restartConfig: handleRestartConfig,
@@ -2514,7 +2484,6 @@ export function CommandPalette() {
       handleOpenSessionAudit,
       handleOpenSessionBrowser,
       handleOpenSessionFiles,
-      handleLogout,
       handleOpenPlan,
       handleOpenProviderModal,
       handleRestartConfig,
@@ -3804,27 +3773,6 @@ export function CommandPalette() {
         </ProjectFilesProvider>
       )}
 
-      <AlertDialog open={logoutConfirmOpen} onOpenChange={handleOverlayClose(setLogoutConfirmOpen)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {tHardcodedUi.raw('autoFeaturesLayoutUserMenuJsxTextLogOutOfYour4770ea0c')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {tHardcodedUi.raw('autoFeaturesLayoutUserMenuJsxTextYouLlNeedToee9fad67')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={loggingOut}>
-              {tHardcodedUi.raw('i18nComplete.text19766ed6ccb2')}
-            </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={loggingOut} onClick={performLogout}>
-              {loggingOut ? <Loading className="size-4 shrink-0" /> : null}
-              {tHardcodedUi.raw('componentsLayoutUserMenu.line248JsxAttrLabelLogOut')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

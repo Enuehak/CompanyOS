@@ -30,14 +30,12 @@ const InboxButton = dynamic(
  * `/workspaces` and `/workspaces/new`.
  *
  * Left: an optional way back. Right: the Inbox button (KRTX-1742: the unread
- * count, opens `/inbox`), then who you are, as a button. Log out lives
- * in its menu rather than as a bare button in the corner — it is the rarest
- * action on these pages, and the identity above it is what a user checks
- * first ("am I in the right account?").
+ * count, opens `/inbox`), then who you are, as a button. The menu offers
+ * Settings; a Log out row appears only when the page passes `onLogOut` —
+ * this fork has no sign-out, so no caller does.
  *
- * Presentational on purpose: the page owns sign-out (`performSignOut` replaces
- * the document, so `signingOut` is never cleared) and passes the state in —
- * including the profile picture, which the page reads from the auth metadata
+ * Presentational on purpose: the page passes the identity in — including
+ * the profile picture, which the page reads from the auth metadata
  * (`user_metadata.avatar_url`) where Settings → Profile stores it. Without it
  * this bar rendered text-only even after an upload (KRTX-4492).
  *
@@ -62,8 +60,10 @@ export function AccountTopBar({
   name?: string | null;
   /** `/storage/v1/object/public/avatars/…` from `user_metadata.avatar_url`; null falls back to initials. */
   avatarUrl?: string | null;
-  signingOut: boolean;
-  onLogOut: () => void;
+  /** Kept for callers that still pass it; the menu shows no Log out row without `onLogOut`. */
+  signingOut?: boolean;
+  /** Omit to hide the Log out row entirely. */
+  onLogOut?: () => void;
   /** Rendered as a ghost link on the left. Omit on a page with nowhere to go back to. */
   back?: { href: string; label: string };
   /** Extra controls after the account button (the desktop close button). */
@@ -133,12 +133,17 @@ export function AccountTopBar({
 
             {/* Log out is the only row that ends something, so it gets its own
                 group — the last item in a menu is the one a slipped pointer
-                lands on. */}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={signingOut} onSelect={onLogOut}>
-              <SignOutIcon />
-              {signingOut ? t('actions.signingOut') : t('actions.logOut')}
-            </DropdownMenuItem>
+                lands on. It renders only when the page passes `onLogOut`;
+                this fork has no sign-out, so no caller does. */}
+            {onLogOut ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={signingOut} onSelect={onLogOut}>
+                  <SignOutIcon />
+                  {signingOut ? t('actions.signingOut') : t('actions.logOut')}
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
         {trailing}

@@ -54,7 +54,6 @@ test('every supported public surface accepts an explicit locale prefix', async (
     '/pricing',
     '/security',
     '/self-hosted',
-    '/signup',
     '/use-cases',
     '/white-label',
   ];
@@ -68,41 +67,6 @@ test('every supported public surface accepts an explicit locale prefix', async (
     );
     expect(response.headers.get('x-locale')).toBe('de');
     expect(response.headers.get('x-middleware-request-x-locale')).toBe('de');
-  }
-});
-
-// "Get started" lands on /signup: it renders in the default locale and
-// keeps its query.
-test('/signup is public and keeps its query', async () => {
-  const response = await middleware(
-    new NextRequest('http://localhost:3000/signup?returnUrl=%2Finvites%2Fabc&utm_source=pricing'),
-  );
-  expect(response.headers.get('location')).toBeNull();
-  const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
-  expect(rewrite.pathname).toBe('/ko/signup');
-  expect(rewrite.searchParams.get('returnUrl')).toBe('/invites/abc');
-  expect(rewrite.searchParams.get('utm_source')).toBe('pricing');
-});
-
-// A self-host with the marketing site off has no product story to tell —
-// but /signup is not marketing content, so it still renders in its locale
-// instead of bouncing anywhere.
-test('/signup still renders in its locale when the landing page is disabled', async () => {
-  const previous = process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE;
-  process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE = 'true';
-  try {
-    for (const [path, localePath] of [
-      ['/signup?returnUrl=%2Finvites%2Fabc', '/ko/signup?returnUrl=%2Finvites%2Fabc'],
-      ['/de/signup?returnUrl=%2Finvites%2Fabc', '/de/signup?returnUrl=%2Finvites%2Fabc'],
-    ] as const) {
-      const response = await middleware(new NextRequest(`http://localhost:3000${path}`));
-      expect(response.headers.get('location')).toBeNull();
-      const rewrite = new URL(response.headers.get('x-middleware-rewrite')!);
-      expect(`${rewrite.pathname}${rewrite.search}`).toBe(localePath);
-    }
-  } finally {
-    if (previous === undefined) delete process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE;
-    else process.env.KORTIX_PUBLIC_DISABLE_LANDING_PAGE = previous;
   }
 });
 

@@ -9,15 +9,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 mock.module('@/features/providers/auth-provider', () => ({
   useAuth: () => ({ user: { id: 'synthetic-user' }, isLoading: false }),
 }));
-mock.module('@/lib/auth/use-signed-out-redirect', () => ({ useSignedOutRedirect: () => {} }));
-mock.module('@kortix/ui/internal/hooks/admin/use-admin-role', () => ({ useAdminRole: () => ({ data: null }) }));
-mock.module('@kortix/ui/internal/lib/onboarding/use-app-home', () => ({ useAppHome: () => '/' }));
-mock.module('next/navigation', () => ({
-  usePathname: () => '/workspaces/deleted-project',
-  useParams: () => ({ sessionId: 'synthetic-session' }),
-  useRouter: () => ({ push: () => {} }),
-  useSearchParams: () => new URLSearchParams(),
-}));
 mock.module('@/i18n/use-translations', () => ({
   useLocale: () => 'en',
   useTranslations: () =>

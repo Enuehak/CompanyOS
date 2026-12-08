@@ -11,13 +11,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let auth: { user: { id: string } | null; isLoading: boolean } = { user: null, isLoading: true };
-let signedOutRedirects = 0;
 mock.module('@/features/providers/auth-provider', () => ({ useAuth: () => auth }));
-mock.module('@/lib/auth/use-signed-out-redirect', () => ({
-  useSignedOutRedirect: () => {
-    signedOutRedirects += 1;
-  },
-}));
 mock.module('@kortix/ui/internal/hooks/admin/use-admin-role', () => ({ useAdminRole: () => ({ data: null }) }));
 mock.module('@kortix/ui/internal/lib/onboarding/use-app-home', () => ({ useAppHome: () => '/' }));
 mock.module('next/navigation', () => ({
@@ -134,9 +128,9 @@ async function submitRequest() {
 
 test('unresolved auth shows the pending frame and sends no access read', async () => {
   auth = { user: null, isLoading: true };
-  signedOutRedirects = 0;
   await mount();
-  expect(signedOutRedirects).toBeGreaterThan(0);
+  // No sign-out redirect any more: there is no sign-in to send the visitor
+  // to, so the pending frame is the whole answer while auth resolves.
   expect(calls).toHaveLength(0);
   expect(screen()).not.toContain('projectAccessBoundary.');
   expect(screen()).not.toContain('PROJECT CONTENT');

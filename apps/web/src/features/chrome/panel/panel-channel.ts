@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { EXTENSION_ORIGIN, isInExtensionPanel } from '@/lib/supabase/panel-cookies';
+import { EXTENSION_ORIGIN, isInExtensionPanel } from '@/lib/chrome-panel';
 
 export interface PanelTab {
   id: number;

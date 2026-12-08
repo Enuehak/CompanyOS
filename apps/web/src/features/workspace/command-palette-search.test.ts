@@ -188,8 +188,8 @@ describe('only user-visible text is searchable', () => {
   test('no internal id is smuggled into the text of the row it identifies', () => {
     for (const item of menuRegistry) {
       const text = buildPaletteSearchText(item).toLowerCase();
-      // Some ids are just the label lowercased (`files`,
-      // `logout`). Those are fine — the word is on screen. The test is that no
+      // Some ids are just the label lowercased (`files`).
+      // Those are fine — the word is on screen. The test is that no
       // id is present as an id, i.e. as a string the visible text does not
       // already contain in its own right.
       const words = new Set(text.split(' '));
@@ -454,7 +454,6 @@ describe('genuine synonyms still answer', () => {
     ['reconcile', 'nav:sync-session-branch'],
     ['restart', 'nav:restart-config'],
     ['deployments', 'nav:proj-apps'],
-    ['signout', 'nav:logout'],
     // Was `settings:secrets`, then `nav:proj-customize` while Secrets' words
     // sat in that row's thirteen-page keyword bag. Secrets is its own
     // capability page (`/workspaces/<id>/secrets`) and has had its own row since
@@ -575,7 +574,6 @@ describe('a feature row that names the query ranks first', () => {
     ['secret', 'proj-secrets'],
     ['member', 'proj-members'],
     ['invite', 'proj-members'],
-    ['logout', 'logout'],
     ['workspace', 'nav-projects'],
   ])('"%s" ranks %s first', (query, id) => {
     expect(firstHit(query)).toBe(id);

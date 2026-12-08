@@ -19,8 +19,6 @@ import { errorToast } from '@kortix/ui/toast';
 import { useAuth } from '@/features/providers/auth-provider';
 import { AccountTopBar } from '@/features/workspace/account-top-bar';
 import { useLocale, useTranslations } from '@/i18n/use-translations';
-import { performSignOut } from '@/lib/auth/perform-sign-out';
-import { useSignedOutRedirect } from '@/lib/auth/use-signed-out-redirect';
 import { isAccountCreationRestricted } from '@/lib/config';
 import { showWorkspaceSurveys } from '@/lib/analytics/survey-gate';
 import { isModifiedClick } from '@kortix/ui/internal/lib/navigation/modified-click';
@@ -72,7 +70,6 @@ export interface ProjectSelectorViewProps {
   createHref: string | null;
   joiningInviteId: string | null;
   openingProjectId: string | null;
-  signingOut: boolean;
   onJoin: (invite: MyAccountInvite) => void;
   onOpenProject: (event: MouseEvent<HTMLAnchorElement>, row: WorkspaceRow) => void;
   /** Set up a `setup_required` workspace, or restore a `deleting` one. */
@@ -80,7 +77,6 @@ export interface ProjectSelectorViewProps {
   /** The workspace whose Set up or Restore is in flight. */
   stateActionId?: string | null;
   onRetryAll: () => void;
-  onLogOut: () => void;
   /** The create form, shown when there is no workspace and no invite. */
   createForm: ReactNode;
   /** A create from `createForm` is in flight: it stays on screen (it shows the handoff). */
@@ -123,8 +119,6 @@ export function ProjectSelectorView(props: ProjectSelectorViewProps) {
         email={email}
         name={props.name}
         avatarUrl={avatarUrl}
-        signingOut={props.signingOut}
-        onLogOut={props.onLogOut}
       />
 
       {/* `my-auto` centers the block in the viewport while it fits, and lets
@@ -379,11 +373,6 @@ export function ProjectSelector({ connectComputer }: { connectComputer?: boolean
   }, [workspaceCount]);
 
   const [openingProjectId, setOpeningProjectId] = useState<string | null>(null);
-  // Never cleared: `performSignOut` replaces the document.
-  const [signingOut, setSigningOut] = useState(false);
-
-  useSignedOutRedirect();
-
   const createHref = canCreateWorkspace({
     restricted: isAccountCreationRestricted(),
     isPlatformAdmin: Boolean(adminRole?.isAdmin),
@@ -430,7 +419,6 @@ export function ProjectSelector({ connectComputer }: { connectComputer?: boolean
       createHref={createHref}
       joiningInviteId={join.isPending ? (join.variables?.invite_id ?? null) : null}
       openingProjectId={openingProjectId}
-      signingOut={signingOut}
       onJoin={(invite) => join.mutate(invite)}
       onOpenProject={(event, row) => {
         // A modified click opens a new tab; this tab's state must not move.
@@ -460,10 +448,6 @@ export function ProjectSelector({ connectComputer }: { connectComputer?: boolean
           }
         />
       }
-      onLogOut={() => {
-        setSigningOut(true);
-        void performSignOut();
-      }}
     />
   );
 }

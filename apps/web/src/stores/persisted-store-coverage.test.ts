@@ -249,8 +249,7 @@ describe('every SWEPT persisted store also registers its own in-memory reset', (
   for (const store of discovered) {
     const isKeptStore = store.names.every((name) => isKeptStorageKey(name));
     // Handled by a named, literal, SYNCHRONOUS call in `resetClientState()`
-    // itself — the sign-out source tripwire (`sign-out-navigation.test.ts`)
-    // pins that exact line, so it deliberately does not use the registry.
+    // itself, so it deliberately does not use the registry.
     if (store.hookName === 'useCurrentAccountStore') continue;
 
     if (isKeptStore) {

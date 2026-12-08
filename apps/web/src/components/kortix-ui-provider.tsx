@@ -25,11 +25,10 @@ import { WallpaperBackground } from '@/components/ui/wallpaper-background';
 import { useBranding } from '@kortix/ui/internal/branding/branding-provider';
 import { useAuth } from '@/features/providers/auth-provider';
 import { useLocale, useTranslations } from '@/i18n/use-translations';
-import { updateProfileMetadata } from '@/lib/auth/update-profile';
 import { isRuntimeNotReadyNoiseMessage } from '@kortix/ui/internal/lib/browser-error-noise';
 import { isConnectorsEnabled, isManagedProviderEnabled } from '@/lib/config';
 import { isStaticSitePath } from '@/lib/navigation/static-site-path';
-import { isInExtensionPanel } from '@/lib/supabase/panel-cookies';
+import { isInExtensionPanel } from '@/lib/chrome-panel';
 import { getEnv } from '@/lib/env-config';
 import { isSilentTimeoutMessage } from '@kortix/ui/internal/lib/timeout-toast-policy';
 import { track, type PanelEvent } from '@/lib/track';
@@ -199,7 +198,6 @@ export function KortixUiProvider({ children }: { children: ReactNode }) {
       i18n={i18n}
       useViewerId={useViewerId}
       useViewer={useViewer}
-      updateViewerMetadata={updateProfileMetadata}
       config={config}
       components={components}
     >

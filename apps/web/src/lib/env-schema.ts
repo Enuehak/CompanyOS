@@ -70,8 +70,8 @@ const RuntimeEnvSchema = z.object({
    *  self-host without Composio credentials turns it off. Set via
    *  KORTIX_PUBLIC_CONNECTORS_ENABLED / NEXT_PUBLIC_CONNECTORS_ENABLED. */
   CONNECTORS_ENABLED: z.boolean().default(true),
-  /** Self-host: redirect unauthenticated visitors hitting "/" straight to
-   *  /auth instead of the marketing landing page. Set via
+  /** Self-host: redirect visitors hitting "/" straight to
+   *  the app instead of the marketing landing page. Set via
    *  KORTIX_PUBLIC_DISABLE_LANDING_PAGE / NEXT_PUBLIC_DISABLE_LANDING_PAGE. */
   DISABLE_LANDING_PAGE: z.boolean().default(false),
   /** /services and /case-studies, and every link to them. Off unless

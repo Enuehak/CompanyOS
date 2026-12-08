@@ -58,20 +58,6 @@ mock.module('next/navigation', () => ({
 mock.module('@/features/providers/auth-provider', () => ({
   useAuth: () => ({ user: { id: 'user-1', email: 'pr-demo@example.test', user_metadata: {} }, isLoading: false }),
 }));
-mock.module('@/lib/auth/use-signed-out-redirect', () => ({ useSignedOutRedirect: () => {} }));
-// The caller owns one workspace, whose account has the GitHub organization
-// connected: the account a GitHub-source create would name.
-mock.module('@kortix/ui/workspace/sidebar/use-workspace-directory', () => ({
-  useWorkspaceDirectory: () => ({
-    accounts: [{ account_id: 'user-1', name: 'Personal', account_role: 'owner' }],
-    workspaces: [],
-    loading: false,
-    failedAccountIds: [],
-    reusableAccount: null,
-    githubSourceAccount: { account_id: 'user-1', name: 'Personal', account_role: 'owner' },
-    retryFailed: () => {},
-  }),
-}));
 mock.module('@kortix/ui/internal/hooks/admin/use-admin-role', () => ({ useAdminRole: () => ({ data: null }) }));
 mock.module('@/features/billing/global-upgrade-modal', () => ({
   GlobalUpgradeModal: () => createElement('div'),

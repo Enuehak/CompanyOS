@@ -48,7 +48,7 @@ import { quickEntryRecentSessions } from '@/components/desktop/desktop-quick-ent
 import { useAuth } from '@/features/providers/auth-provider';
 import { useProjectSelectorData } from '@/features/workspace/project-selector/use-project-selector-data';
 import { useTranslations } from '@/i18n/use-translations';
-import { isInExtensionPanel } from '@/lib/supabase/panel-cookies';
+import { isInExtensionPanel } from '@/lib/chrome-panel';
 
 import { usePanelChannel, type PanelContext, type PanelTab } from './panel-channel';
 import { sendTabs, type PanelMode } from './panel-prompt';

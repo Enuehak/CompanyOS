@@ -1,5 +1,5 @@
 import { defaultLocale, locales } from '@/i18n/catalog.mjs';
-import { isNonPagePath, localizedPathname, unverifiedSessionLocale } from '@/i18n/routing';
+import { isNonPagePath, localizedPathname } from '@/i18n/routing';
 import {
   authorizeEnvironment,
   deriveEnvironmentAccessCookie,
@@ -10,31 +10,11 @@ import { canonicalPublicPath } from '@/lib/canonical-public-path';
 import { MAINTENANCE_BYPASS_COOKIE, verifyBypassToken } from '@/lib/maintenance-bypass';
 import { getMaintenanceConfig } from '@/lib/maintenance-store';
 import {
-  AUTH_BOUNCE_COOKIE,
-  AUTH_BOUNCE_MAX_AGE,
   LAST_PROJECT_COOKIE,
-  parseLastProjectOwner,
   PROJECT_LANDING_PATH,
   resolveDefaultLandingPath,
-  serializeAuthBounce,
 } from '@kortix/ui/internal/lib/onboarding/landing-destination';
-import { KORTIX_SUPABASE_AUTH_COOKIE } from '@/lib/supabase/constants';
-import {
-  cookieIdentityPlan,
-  isDeadSessionAuthError,
-  resolveMiddlewareIdentity,
-  type MiddlewareUser,
-} from '@/lib/supabase/middleware-identity';
-import { SESSION_ENDED_COOKIE, SESSION_ENDED_REASON } from '@/lib/auth/session-expiry';
-import { readUnverifiedSession } from '@/lib/supabase/session-cookie';
-import { hasPanelMarker, panelAuthUrl } from '@/lib/supabase/panel-cookies';
-import {
-  requestIsHttps,
-  sessionCookieOptions,
-  sessionPresenceWrite,
-} from '@/lib/supabase/session-cookie-options';
-import { redirectPreservingCookies } from '@/lib/supabase/redirect-preserving-session';
-import { createServerClient } from '@supabase/ssr';
+import { FIXED_OWNER_ID } from '@/lib/owner';
 import type { NextRequest } from 'next/server';
 import { desktopShellPath, isDesktopShell, workspacePathOfDesktopLegacy } from './lib/workspace-redirects';
 import { NextResponse } from 'next/server';
@@ -60,7 +40,6 @@ const MARKETING_ROUTES = [
   '/download',
   '/enterprise',
   '/legal',
-  '/pricing',
   '/security',
   '/self-hosted',
   '/services',
@@ -78,7 +57,7 @@ const MARKETING_ROUTES = [
 ];
 
 // Marketing pages whose slug is ALSO an app prefix: /slack/install, /slack/login/<token>, /teams/install and /teams/login/<token>
-// are signed-in flows (PROTECTED_APP_PREFIXES). Every other list here matches
+// are app flows, not marketing pages. Every other list here matches
 // by prefix, which would make those flows public. These match the exact path
 // only, with or without a locale prefix, and nothing under it.
 const EXACT_MARKETING_ROUTES = ['/slack', '/teams'];
@@ -95,7 +74,7 @@ function isExactMarketingPath(pathname: string): boolean {
 
 // Pure marketing/promo routes that a self-host with the landing page disabled
 // (KORTIX_PUBLIC_DISABLE_LANDING_PAGE) should NOT serve — they bounce to the
-// app. Functional public routes (/auth, /docs, /legal,
+// app. Functional public routes (/docs, /legal,
 // /share, /download, /maintenance, …) stay reachable; only the
 // marketing site itself is deactivated.
 const SELF_HOST_MARKETING_ONLY = [
@@ -109,7 +88,6 @@ const SELF_HOST_MARKETING_ONLY = [
   '/developers',
   '/loopmaxxing',
   '/enterprise',
-  '/pricing',
   '/services',
   '/case-studies',
   '/framework',
@@ -123,74 +101,15 @@ const SELF_HOST_MARKETING_ONLY = [
   '/mobile',
 ];
 
-// Top-level segments that render the signed-in app. Anonymous traffic to one
-// of these is bounced to /auth; anonymous traffic to anything else falls
-// through to the localized catch-all and gets a real 404. Without this list,
-// EVERY unknown URL (`/privacy`, `/status`, a typo'd marketing link) was
-// answered with a 307 to /auth, so a crawler and a human both saw a sign-in
-// screen for a page that does not exist (pentest 2026-10-22). Adding an app
-// route means adding its segment here; it only affects signed-out visitors.
-const PROTECTED_APP_PREFIXES = [
-  '/a1o',
-  '/admin',
-  '/approve',
-  '/capture',
-  '/checkout',
-  '/cli',
-  // The connector sign-in launch page: binds an OAuth sign-in to this browser.
-  // Not a desktop app path: the shell opens it in the system browser.
-  '/connector-sign-in',
-  '/debug',
-  // The Add to Discord completion page (/discord/install).
-  '/discord',
-  '/github',
-  '/oauth',
-  '/preview',
-  '/slack',
-  '/teams',
-  '/tunnel',
-  '/game-of-life',
-  // The account-level Inbox (KRTX-1742): /projects, /new and /settings link it.
-  '/inbox',
-  '/invites',
-  '/maintenance',
-  '/p',
-  // The Kortix in Chrome side panel's new chat (features/chrome/panel).
-  '/panel',
-  '/presentations',
-  '/workspaces',
-  // An installed desktop shell keeps the pre-Workspaces app paths; the locale
-  // rewrite below serves them from /workspaces (src/lib/workspace-redirects.ts).
-  '/projects',
-  '/new',
-  '/rauch',
-  '/settings',
-  '/setup',
-];
-
-function isProtectedAppPath(pathname: string): boolean {
-  return PROTECTED_APP_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-}
-
 // Routes that don't require authentication
 const PUBLIC_ROUTES = [
   '/', // Homepage should be public!
-  '/auth',
-  '/auth/callback',
-  '/logout', // Signing OUT must never require signing IN — a protected /logout would be bounced to /auth?redirect=/logout, and the sign-in would land right back here
-  '/auth/signup',
-  '/signup', // The explanation before the account; it hands over to /auth
-  '/auth/forgot-password',
-  '/auth/reset-password',
+  '/logout', // No sign-out exists any more; the page redirects to the landing door
   '/legal',
-  '/api/auth',
   '/share', // Shared content should be public
   '/secret-intake', // Agent-minted secret setup links — token-gated, MUST be openable with no login (e.g. from a Slack link)
   '/connect', // Agent-minted connector sign-in links (Composio, MCP) — token-gated, MUST be openable with no login (distinct from authed /connectors)
   '/master-login', // Master password admin login
-  '/checkout', // Public checkout wrapper for Apple compliance
   '/docs', // Product documentation (Fumadocs) should be public
   '/about', // About page should be public
   '/self-hosted', // marketing page should be public
@@ -216,7 +135,6 @@ const PUBLIC_ROUTES = [
   '/countryerror', // Country restriction error page should be public
   '/enterprise', // Enterprise page should be public
   '/services', // Services (AI Transformation) sales page should be public
-  '/pricing', // Pricing page should be public
   '/case-studies', // Case studies page should be public
   '/framework', // Framework page should be public
   '/multiplayer', // Multiplayer AI page should be public
@@ -234,7 +152,7 @@ const PUBLIC_ROUTES = [
   ),
 ];
 
-// Visual, static public canvases do not need Supabase session reads. Keep them
+// Visual, static public canvases need no session reads. Keep them
 // reachable even when local encrypted env vars are not available.
 const STATIC_PUBLIC_ROUTES = ['/game-of-life', '/rauch'];
 
@@ -243,14 +161,7 @@ const MARKDOWN_NEGOTIATION_ROUTES = new Set([
   '/about',
   '/developers',
   '/enterprise',
-  '/pricing',
 ]);
-
-const AGENT_DISCOVERY_LINK_HEADER =
-  '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json", ' +
-  '<https://api.kortix.com/v1/openapi.json>; rel="service-desc"; type="application/json", ' +
-  '</docs>; rel="service-doc"; type="text/html", ' +
-  '</llms.txt>; rel="describedby"; type="text/plain"';
 
 function supportsMarkdownNegotiation(pathname: string): boolean {
   if (MARKDOWN_NEGOTIATION_ROUTES.has(pathname)) return true;
@@ -259,8 +170,8 @@ function supportsMarkdownNegotiation(pathname: string): boolean {
   );
 }
 
-// Desktop app (KortixDesktop UA) is a pure logged-in product surface. ONLY
-// these route prefixes — plus /auth/* for sign-in — are allowed to render
+// Desktop app (KortixDesktop UA) is a pure product surface. ONLY
+// these route prefixes are allowed to render
 // inside the desktop window. Every other route (the marketing homepage, blog,
 // pricing, careers, contact, legal, help, docs, share, design-system, … which
 // all live at root-level slugs) is bounced to /workspaces. Docs and external
@@ -286,7 +197,6 @@ const DESKTOP_ALLOWED_ROUTES = [
   '/setup',
   '/connectors',
   '/oauth',
-  '/checkout',
   '/tunnel',
   // The Kortix Capture area (`/capture/[accountId]/…`): the app menu item
   // "Kortix Capture…" and its menu bar item open it.
@@ -458,8 +368,7 @@ export async function middleware(request: NextRequest) {
 
   // /blog is the blog app: next.config.ts proxies /blog and /blog/:path* to
   // KORTIX_BLOG_ORIGIN. That deployment serves public pages and files only, so
-  // a kortix.com session never crosses to it: the Supabase cookie and any
-  // Authorization header stay here.
+  // no session crosses to it: cookies and any Authorization header stay here.
   if (pathname === '/blog' || pathname.startsWith('/blog/')) {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.delete('cookie');
@@ -467,28 +376,12 @@ export async function middleware(request: NextRequest) {
     return finalizeEnvironmentAccess(NextResponse.next({ request: { headers: requestHeaders } }));
   }
 
-  // The locale a request carries when no identity check ran: the profile
-  // locale read (unverified) from the session cookie, else English. The cookie
-  // read only picks the language of content that is identical for every
-  // visitor; it never grants anything.
-  const cookieLocale = (): Locale =>
-    unverifiedSessionLocale(request.cookies.getAll(), KORTIX_SUPABASE_AUTH_COOKIE) ?? defaultLocale;
+  // The locale a request carries: English unless the URL names another one.
+  // There is no profile locale any more — no sign-in, no session cookie — so
+  // the default is the only implicit locale. Explicit prefixes still win
+  // (rewriteToLocale below).
+  const cookieLocale = (): Locale => defaultLocale;
 
-  // Skip middleware for static files, API routes, and telemetry endpoints.
-  // The auth route handlers (KRTX-2072) invoke the same server actions the
-  // /auth page used to call directly: a server action posted to /auth picked
-  // up X-NEXT-INTL-LOCALE from the page rewrite, but a Route Handler has no
-  // page rewrite, so without this forwarding the actions would translate their
-  // rate-limit and confirmation copy in the default locale for every visitor
-  // whose session cookie carries another language. Keep the skip itself (no
-  // auth gate, no rewrite onto a locale) and forward the cookie locale only.
-  if (pathname.startsWith('/api/auth/')) {
-    const locale = cookieLocale();
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set('x-locale', locale);
-    requestHeaders.set(NEXT_INTL_LOCALE_HEADER, locale);
-    return finalizeEnvironmentAccess(NextResponse.next({ request: { headers: requestHeaders } }));
-  }
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
@@ -558,7 +451,7 @@ export async function middleware(request: NextRequest) {
   // A release lockdown should take the product surface offline while new
   // visitors can still reach kortix.com, the blog, pricing, docs, etc.
   // So we bypass the redirect for every public route (which already includes
-  // /, /auth, /maintenance, marketing pages, docs, …) plus the admin panel
+  // /, /maintenance, marketing pages, docs, …) plus the admin panel
   // (so admins can disable the lockdown). Everything else — /workspaces,
   // /accounts, /invites and the other authed product routes — still gets the
   // maintenance takeover.
@@ -591,56 +484,27 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Handle Supabase verification redirects at root level
-  // Supabase sometimes redirects to root (/) instead of /auth/callback
-  // Detect authentication parameters and redirect to proper callback handler
-  if (pathname === '/' || pathname === '') {
-    const searchParams = request.nextUrl.searchParams;
-    const code = searchParams.get('code');
-    const token = searchParams.get('token');
-    const type = searchParams.get('type');
-    const error = searchParams.get('error');
-
-    // If we have Supabase auth parameters, redirect to /auth/callback
-    // Note: Mobile apps use direct deep links and bypass this route
-    if (code || token || type || error) {
-      const callbackUrl = new URL('/auth/callback', request.url);
-
-      // Preserve all query parameters
-      searchParams.forEach((value, key) => {
-        callbackUrl.searchParams.set(key, value);
-      });
-
-      console.log('🔄 Redirecting Supabase verification from root to /auth/callback');
-      return finalizeEnvironmentAccess(NextResponse.redirect(callbackUrl));
-    }
-  }
-
   // ── Desktop app: logged-in product surface only ─────────────────────────
   // The desktop shell (KortixDesktop UA) must never render marketing/docs/
-  // public pages. Allow only product + auth routes; bounce everything else to
-  // /workspaces. Runs AFTER the Supabase-at-root handling (so OAuth callbacks
-  // still work) and BEFORE the locale/marketing logic (irrelevant for desktop).
-  // This is the authoritative gate — it catches initial loads, SSR, and
-  // Next.js client/RSC navigations alike. The Tauri shell separately opens
+  // public pages. Allow only product routes; bounce everything else to
+  // /workspaces. Runs BEFORE the locale/marketing logic (irrelevant for
+  // desktop). This is the authoritative gate — it catches initial loads, SSR,
+  // and Next.js client/RSC navigations alike. The Tauri shell separately opens
   // docs/external links in the user's real browser.
   if (request.headers.get('user-agent')?.includes('KortixDesktop')) {
-    const isAuthPath = pathname === '/auth' || pathname.startsWith('/auth/');
-    // The site root passes: the identity-aware `/` redirects below send it into
+    // The site root passes: the `/` redirect below sends it into
     // the remembered project, exactly as on web. The shell launches here.
     const isAllowed =
       pathname === '/' ||
-      isAuthPath ||
       DESKTOP_ALLOWED_ROUTES.some(
         (route) => pathname === route || pathname.startsWith(route + '/'),
       );
     if (!isAllowed) {
       // Into the latest project, not the list — the desktop shell has no
       // marketing surface, so this bounce IS the user's default destination.
-      // The landing door, not the remembered project: this gate runs BEFORE the
-      // Supabase user is fetched below, so there is no identity here to check
-      // the cookie against — and an unowned cookie read is exactly the bug that
-      // sent one account into another account's project. The door re-resolves.
+      // The landing door, not the remembered project: this gate runs BEFORE
+      // the landing path is resolved below, so there is no identity here to
+      // check — the door re-resolves it.
       // An installed shell loads only its own app paths: /projects, not /workspaces.
       return finalizeEnvironmentAccess(
         NextResponse.redirect(new URL(desktopShellPath(PROJECT_LANDING_PATH), request.url)),
@@ -680,7 +544,7 @@ export async function middleware(request: NextRequest) {
 
   // Every unprefixed page URL is rewritten onto app/[locale] (see the
   // cookieLocale definition above for where the locale comes from).
-  const rewriteToLocale = (locale: Locale, base?: NextResponse) => {
+  const rewriteToLocale = (locale: Locale) => {
     const requestHeaders = new Headers(request.headers);
     locale = explicitLocale ?? locale;
     requestHeaders.set('x-locale', locale);
@@ -688,12 +552,6 @@ export async function middleware(request: NextRequest) {
     const target = request.nextUrl.clone();
     target.pathname = localizedPathname(locale, pagePathname);
     const response = NextResponse.rewrite(target, { request: { headers: requestHeaders } });
-    if (base) {
-      // Carry refreshed/cleared Supabase cookies and headers set on the base.
-      for (const cookie of base.cookies.getAll()) response.cookies.set(cookie);
-      const link = base.headers.get('Link');
-      if (link) response.headers.set('Link', link);
-    }
     response.headers.set('x-locale', locale);
     return response;
   };
@@ -707,8 +565,7 @@ export async function middleware(request: NextRequest) {
   // Self-host: when the landing/marketing site is disabled
   // (KORTIX_PUBLIC_DISABLE_LANDING_PAGE — default ON for self-host), the WHOLE
   // marketing surface is deactivated: the homepage and every marketing route
-  // bounce straight to the app — authenticated users to /workspaces, everyone
-  // else to /auth. Functional public routes (/docs, /legal,
+  // bounce straight to the app. Functional public routes (/docs, /legal,
   // /share, …) are unaffected. Read via process.env directly —
   // NEXT_PUBLIC_ vars are inlined at build time, so in Docker containers they'd
   // carry the image's placeholder value; the runtime container env
@@ -727,189 +584,8 @@ export async function middleware(request: NextRequest) {
     isExactMarketingPath(pathname) ||
     PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(route + '/'));
 
-  // The Kortix in Chrome side panel keeps its session in partitioned cookies
-  // and has no password form: `/auth` there hands over to `/auth/panel`, which
-  // asks the extension for a session.
-  const panelRequest = hasPanelMarker(request.cookies);
-  if (panelRequest && pathname === '/auth') {
-    const target = new URL(
-      panelAuthUrl(request.nextUrl.searchParams.get('redirect')),
-      request.url,
-    );
-    return finalizeEnvironmentAccess(NextResponse.redirect(target));
-  }
-
-  // Identity only where it changes the response: protected routes, `/` (a
-  // signed-in visitor goes to a project), and marketing pages a self-host has
-  // disabled (the bounce target depends on the session). Every other public
-  // page is the same for everyone: static HTML, no Supabase round trip, no
-  // token refresh. The page refreshes through `GET /api/auth/session`.
-  // `/signup` explains Kortix the product before the account. A self-host with
-  // the marketing site off goes straight to sign-in, with the query the link
-  // carried (a return URL, an invite).
-  if (disableLandingPage && pathname === '/signup') {
-    return finalizeEnvironmentAccess(
-      NextResponse.redirect(new URL(`/auth${request.nextUrl.search}`, request.url)),
-    );
-  }
-
   if (isPublicRoute && pathname !== '/' && !(disableLandingPage && isMarketingContent)) {
     return finalizeEnvironmentAccess(rewriteToLocale(cookieLocale()));
-  }
-
-  // Create a single Supabase client instance that we'll reuse
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
-  // Every redirect issued after the Supabase client below runs must go
-  // through this (see redirect-preserving-session.ts for why): otherwise the
-  // browser gets bounced while still carrying the very cookie that caused the
-  // bounce — the single-use refresh token never actually gets cleared/rotated
-  // on the client, so the next request just repeats the same failure.
-  const redirectPreservingSession = (url: URL) =>
-    redirectPreservingCookies(url, supabaseResponse.cookies);
-
-  // IMPORTANT: NEXT_PUBLIC_ vars are inlined at build time by Next.js, so in
-  // Docker containers they contain placeholder values. We MUST use runtime
-  // env vars (SUPABASE_URL, SUPABASE_ANON_KEY) with fallback to NEXT_PUBLIC_.
-  //
-  // SUPABASE_SERVER_URL is the internal Docker network URL (e.g. http://supabase-kong:8000)
-  // used for server-side auth calls. SUPABASE_URL / NEXT_PUBLIC_SUPABASE_URL is the
-  // public-facing URL that the browser uses. The middleware runs server-side inside
-  // the Docker container, so it needs the internal URL to reach Supabase.
-  const supabaseUrl =
-    process.env.SUPABASE_SERVER_URL ||
-    process.env.SUPABASE_URL ||
-    process.env.KORTIX_PUBLIC_SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseAnonKey =
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.KORTIX_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-
-  let user: MiddlewareUser | null = null;
-  let authError: Error | null = null;
-
-  const isAuthRoute = pathname === '/auth' || pathname.startsWith('/auth/');
-  // Read before the identity check: a bounce below says whether the request
-  // still carried a session, so /auth can explain that it ended (KRTX-1978).
-  const cookieSession = readUnverifiedSession(
-    request.cookies.getAll(),
-    KORTIX_SUPABASE_AUTH_COOKIE,
-  );
-
-  if (!isAuthRoute) {
-    // What the cookie alone says, before any auth client exists. Creating the
-    // client is not read-only: auth-js refreshes a session whose access token
-    // is expired or inside its refresh margin, and a refresh here rotates the
-    // single-use refresh token (GoTrue refresh tokens are single-use). The
-    // updated cookie is set on the response, but on the surfaces the
-    // middleware serves that Set-Cookie may not reach the browser — dev's edge
-    // strips `set-cookie` from `next-action` responses (KRTX-2095) and a
-    // client-side navigation may not process it either. The browser then
-    // still holds the refresh token THIS request consumed; its next refresh
-    // is rejected as already used and GoTrue's reuse detection can revoke the
-    // whole token family — the hard sign-out of KRTX-2111, where the only way
-    // back in was another auth email.
-    //
-    // So a cookie that is expired or inside the refresh margin never reaches
-    // the auth client: the request resolves as unauthenticated and bounces,
-    // the cookie is left untouched, and the page's `GET /api/auth/session` —
-    // the one refresh whose Set-Cookie always reaches the browser — refreshes
-    // the session on /auth and carries the user back to `redirect`.
-    const plan = cookieIdentityPlan(
-      typeof cookieSession?.expires_at === 'number' ? cookieSession.expires_at : null,
-      Date.now(),
-    );
-    if (plan === 'fresh') {
-      const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-        // HttpOnly, and Secure on HTTPS (`lib/supabase/session-cookie-options.ts`).
-        // A Kortix in Chrome side panel request gets partitioned cookies
-        // (`lib/supabase/panel-cookies.ts`).
-        cookieOptions: {
-          name: KORTIX_SUPABASE_AUTH_COOKIE,
-          ...sessionCookieOptions(panelRequest, requestIsHttps(request.headers)),
-        },
-        cookies: {
-          getAll() {
-            return request.cookies.getAll();
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-            supabaseResponse = NextResponse.next({
-              request,
-            });
-            cookiesToSet.forEach(({ name, value, options }) =>
-              supabaseResponse.cookies.set(name, value, options),
-            );
-            const presence = sessionPresenceWrite(cookiesToSet, panelRequest, requestIsHttps(request.headers));
-            if (presence) supabaseResponse.cookies.set(presence.name, presence.value, presence.options);
-          },
-        },
-      });
-
-      // Resolve the identity ONCE and reuse it for every auth check below.
-      //
-      // The common path verifies the access token's ES256 signature in-process
-      // (see lib/supabase/middleware-identity.ts) instead of round-tripping
-      // GoTrue, so a client-side navigation no longer pays an edge -> Supabase
-      // hop before its RSC payload can start. getUser() still runs for what
-      // cannot be settled locally, and once per session per 30 s to confirm it
-      // was not signed out (KRTX-2387). With the stale-cookie skip above, that
-      // getUser() never has a refresh to fire: only fresh cookies get here.
-      const identity = await resolveMiddlewareIdentity(supabase.auth);
-      user = identity.user;
-      authError = identity.authError;
-    }
-  }
-
-  // Who is being bounced. Captured HERE, before the self-heal below can null
-  // `user`: `getUser()` is allowed to hand back a user AND an error together,
-  // and the self-heal drops that user on the floor a few lines down. Reading
-  // after it would throw away the one identity the request still had.
-  //
-  // The remembered project's owner is the fallback, and it is what actually
-  // carries attribution in the common failure: a rotated refresh token already
-  // resolves to `user: null` before the self-heal runs, so there is no session
-  // id left to read. That cookie outlives the token, and it is the same
-  // browser-written value `resolveDefaultLandingPath` already trusts.
-  //
-  // Empty is an allowed answer. It means UNATTRIBUTED, which never demotes a
-  // return URL — see `shouldDemoteReturnUrl`.
-  const bounceOwnerId =
-    user?.id || parseLastProjectOwner(request.cookies.get(LAST_PROJECT_COOKIE)?.value);
-
-  // Self-heal a session GoTrue has VERDICTED dead. `session_not_found` is the
-  // signed-out session's 403 (KRTX-2387); the refresh-token verdicts cover
-  // older GoTrue builds that name them only in the message. Both mean the
-  // cookie can never come back: drop the Supabase auth cookies (they can be
-  // chunked: name, name.0, name.1, …) so the next load starts clean instead of
-  // looping on the bad token.
-  //
-  // Everything else keeps its cookie. An "Invalid JWT" 401 is also what GoTrue
-  // answers for an access token that merely EXPIRED while the refresh token is
-  // still alive — deleting the cookie there threw away the one credential that
-  // could have restored the session (KRTX-2111). Such a request bounces to
-  // /auth with the cookie intact, and `GET /api/auth/session` either refreshes
-  // it or expires it when it really is dead.
-  if (authError && isDeadSessionAuthError(authError)) {
-    const expired: Array<{ name: string; value: string; options: { maxAge: number } }> = [];
-    for (const { name } of request.cookies.getAll()) {
-      if (
-        name === KORTIX_SUPABASE_AUTH_COOKIE ||
-        name.startsWith(`${KORTIX_SUPABASE_AUTH_COOKIE}.`)
-      ) {
-        // Deleting a partitioned cookie needs the same attributes it was set with.
-        supabaseResponse.cookies.set(name, '', {
-          ...sessionCookieOptions(panelRequest, requestIsHttps(request.headers)),
-          maxAge: 0,
-        });
-        expired.push({ name, value: '', options: { maxAge: 0 } });
-      }
-    }
-    const presence = sessionPresenceWrite(expired, panelRequest, requestIsHttps(request.headers));
-    if (presence) supabaseResponse.cookies.set(presence.name, presence.value, presence.options);
-    user = null;
   }
 
   // The default destination is a WORKSPACE, not the chooser. When the
@@ -919,24 +595,19 @@ export async function middleware(request: NextRequest) {
   // only accepts a well-formed project id and falls back to the door.
   const landingPath = resolveDefaultLandingPath(
     request.cookies.get(LAST_PROJECT_COOKIE)?.value,
-    user?.id,
+    FIXED_OWNER_ID,
   );
   // The desktop shell gates server redirects by its own path list (/projects).
   const defaultLandingPath = isDesktopShell(request.headers.get('user-agent'))
     ? desktopShellPath(landingPath)
     : landingPath;
 
-  // FAST PATH: authenticated users hitting the homepage go straight to a project.
-  if (pathname === '/' && user) {
+  // The homepage is the front door, not a page: every visitor goes straight
+  // to a project (or the chooser, through the landing door). There is no
+  // anonymous visitor any more, so no marketing homepage to show.
+  if (pathname === '/') {
     return finalizeEnvironmentAccess(
-      redirectPreservingSession(new URL(defaultLandingPath, request.url)),
-    );
-  }
-
-  // Desktop shell never shows the marketing homepage — bounce into the product.
-  if (pathname === '/' && request.headers.get('user-agent')?.includes('KortixDesktop')) {
-    return finalizeEnvironmentAccess(
-      redirectPreservingSession(new URL(defaultLandingPath, request.url)),
+      NextResponse.redirect(new URL(defaultLandingPath, request.url)),
     );
   }
 
@@ -944,83 +615,14 @@ export async function middleware(request: NextRequest) {
   if (disableLandingPage) {
     if (isMarketingContent) {
       return finalizeEnvironmentAccess(
-        redirectPreservingSession(new URL(user ? defaultLandingPath : '/auth', request.url)),
+        NextResponse.redirect(new URL(defaultLandingPath, request.url)),
       );
     }
   }
 
-  // Public routes that reach this point resolved an identity (`/`, or a
-  // disabled self-host marketing page). Carry supabaseResponse's cookies into
-  // the locale rewrite so a getUser() token refresh is preserved. Dropping them
-  // would break the session on the next navigation.
-  if (isPublicRoute) {
-    if (pathname === '/') {
-      supabaseResponse.headers.set('Link', AGENT_DISCOVERY_LINK_HEADER);
-    }
-    return finalizeEnvironmentAccess(rewriteToLocale(cookieLocale(), supabaseResponse));
-  }
-
-  // Protected routes render in the verified profile locale.
-  const signedInLocale = (): Locale => {
-    const profileLocale = user?.user_metadata?.locale;
-    if (typeof profileLocale === 'string') {
-      const base = profileLocale.toLowerCase().split(/[-_]/)[0];
-      if (locales.includes(profileLocale as Locale)) return profileLocale as Locale;
-      if (base && locales.includes(base as Locale)) return base as Locale;
-    }
-    return cookieLocale();
-  };
-
-  // Everything else requires authentication - reuse the user we already fetched
-  try {
-    // Redirect to auth if not authenticated (using the user we already fetched)
-    if (authError || !user) {
-      // A URL that is not an app page and not public (a typo, a retired
-      // marketing page) is not a reason to ask for a sign-in: render the
-      // localized 404 instead of a 307 to /auth.
-      if (!isProtectedAppPath(pathname)) {
-        return finalizeEnvironmentAccess(rewriteToLocale(cookieLocale(), supabaseResponse));
-      }
-      const url = request.nextUrl.clone();
-      url.pathname = '/auth';
-      const redirectTarget = `${pathname}${request.nextUrl.search || ''}`;
-      url.searchParams.set('redirect', redirectTarget);
-      if (cookieSession || request.cookies.has(SESSION_ENDED_COOKIE)) {
-        url.searchParams.set('reason', SESSION_ENDED_REASON);
-      }
-      // Must preserve the self-heal cookie-clear above — without it, the
-      // browser bounces to /auth still carrying the poisoned cookie, and the
-      // auth page's own client-side session check has to rediscover the same
-      // invalidity from scratch before it can show a usable form.
-      const bounceResponse = redirectPreservingSession(url);
-      const bounceCookie = {
-        httpOnly: true,
-        path: '/',
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-      } as const;
-      // This bounce can answer a prefetch the router drops, while its
-      // Set-Cookie still clears the session (KRTX-1978): remember that it
-      // ended until the next click, which arrives with no session cookie.
-      if (cookieSession) {
-        bounceResponse.cookies.set(SESSION_ENDED_COOKIE, '1', { ...bounceCookie, maxAge: 60 * 60 });
-      }
-      // Attach WHO was bounced. `redirect` alone says where, and the auth flows
-      // downstream cannot tell an expired session returning to its own project
-      // from a different account picking up the previous one's path.
-      bounceResponse.cookies.set(
-        AUTH_BOUNCE_COOKIE,
-        serializeAuthBounce(bounceOwnerId, redirectTarget),
-        { ...bounceCookie, maxAge: AUTH_BOUNCE_MAX_AGE },
-      );
-      return finalizeEnvironmentAccess(bounceResponse);
-    }
-
-    return finalizeEnvironmentAccess(rewriteToLocale(signedInLocale(), supabaseResponse));
-  } catch (error) {
-    console.error('Middleware error:', error);
-    return finalizeEnvironmentAccess(rewriteToLocale(signedInLocale(), supabaseResponse));
-  }
+  // Every other route renders in the request locale. There is no auth gate:
+  // the app runs as the single fixed owner.
+  return finalizeEnvironmentAccess(rewriteToLocale(cookieLocale()));
 }
 
 /**

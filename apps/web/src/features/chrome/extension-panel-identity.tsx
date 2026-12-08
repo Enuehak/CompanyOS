@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 import { useAuth } from '@/features/providers/auth-provider';
 
-import { EXTENSION_ORIGIN, isExtensionPanelFrame } from '@/lib/supabase/panel-cookies';
+import { EXTENSION_ORIGIN, isExtensionPanelFrame } from '@/lib/chrome-panel';
 
 import { postPanelRoute } from './panel/panel-channel';
 

@@ -104,8 +104,7 @@ function sweepStorage(storage: Storage): void {
  * with no second commit required to remember it.
  *
  * Does NOT touch cookies. `kortix_last_project` survives sign-out on purpose
- * — see `packages/ui/src/internal/lib/onboarding/last-project-cookie.ts` and the tripwire test at
- * `lib/auth/sign-out-navigation.test.ts`.
+ * — see `packages/ui/src/internal/lib/onboarding/last-project-cookie.ts`.
  */
 export const clearUserLocalStorage = () => {
   if (typeof window === 'undefined') return;

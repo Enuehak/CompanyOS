@@ -1,13 +1,6 @@
 import { getEnv } from '@/lib/env-config';
-import {
-  getBrowserSession,
-  invalidateBrowserSession,
-  noteClientSessionWrite,
-  peekBrowserSession,
-} from '@/lib/auth/browser-session';
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KORTIX_SUPABASE_AUTH_COOKIE } from './constants';
-import { isInExtensionPanel, writePanelMarker } from './panel-cookies';
 
 /**
  * Resolve the browser-facing Supabase URL as an ABSOLUTE URL.
@@ -47,48 +40,24 @@ export async function fetchSamlEnabled(): Promise<boolean> {
 }
 
 /**
- * auth-js storage backed by the in-memory browser session
- * (`lib/auth/browser-session.ts`), not by a cookie.
- *
- * The session cookie is HttpOnly (CASA ASVS 2.3.2), so this client cannot read
- * it and must never write one. It serves the calls that only need the access
- * token: MFA enrolment, challenge, unenrolment and AAL, `updateUser` for
- * profile metadata, `getUser`, `signOut({ scope: 'others' })`. Every call that
- * mints or rotates a session runs server-side (`/api/auth/*`).
- *
- * The stored session carries an empty refresh token. `getItem` hands out a
- * token with at least 120 s of life, so auth-js (90 s margin) never tries to
- * refresh it. `removeItem` (auth-js decided the session is gone) only makes
- * the next read ask the server.
+ * auth-js storage backed by memory only. There is no session in this fork, so
+ * the session key always reads null and nothing is ever persisted; the scratch
+ * map still holds the non-session keys auth-js keeps (PKCE verifiers and the
+ * like) for the length of the document.
  */
 function browserSessionStorage(storageKey: string) {
-  // PKCE verifiers and anything else auth-js keeps: memory only. No browser
-  // flow here starts a PKCE sign-in; the server routes do.
   const scratch = new Map<string, string>();
   return {
     async getItem(key: string): Promise<string | null> {
-      if (key !== storageKey) return scratch.get(key) ?? null;
-      let session = peekBrowserSession() ?? null;
-      try {
-        session = await getBrowserSession();
-      } catch {
-        // Unknown, not gone: keep what this tab last knew.
-      }
-      return session ? JSON.stringify({ ...session, refresh_token: '' }) : null;
+      if (key === storageKey) return null;
+      return scratch.get(key) ?? null;
     },
     async setItem(key: string, value: string): Promise<void> {
-      if (key !== storageKey) {
-        scratch.set(key, value);
-        return;
-      }
-      noteClientSessionWrite(value);
+      if (key === storageKey) return;
+      scratch.set(key, value);
     },
     async removeItem(key: string): Promise<void> {
-      if (key !== storageKey) {
-        scratch.delete(key);
-        return;
-      }
-      invalidateBrowserSession();
+      scratch.delete(key);
     },
   };
 }
@@ -109,10 +78,6 @@ export function createClient(): SupabaseClient {
   if (!url || !key) {
     throw new Error('Missing Supabase browser environment variables');
   }
-
-  // Inside the Kortix in Chrome side panel the session lives in a partitioned
-  // cookie (see panel-cookies.ts), and the marker tells the server so.
-  if (isInExtensionPanel()) writePanelMarker();
 
   if (!browserClient) {
     browserClient = createSupabaseClient(url, key, {

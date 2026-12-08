@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@/i18n/use-translations';
 /**
- * The rows two different menus both need: Theme, Help, and the log-out flow.
+ * The rows two different menus both need: Theme and Help.
  *
  * There are two account-ish menus in the product now — `UserMenu` in the app
  * header, and `WorkspaceSwitcher` in the project sidebar — and they are NOT the
@@ -14,16 +14,6 @@ import { useTranslations } from '@/i18n/use-translations';
  */
 
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@kortix/ui/alert-dialog';
-import {
   DropdownMenuItem,
   DropdownMenuPortal,
   DropdownMenuRadioGroup,
@@ -34,8 +24,6 @@ import {
   DropdownMenuSubTrigger,
 } from '@kortix/ui/dropdown-menu';
 
-import Loading from '@kortix/ui/loading';
-import { performSignOut } from '@/lib/auth/perform-sign-out';
 import { isInterfaceThemeId } from '@/lib/interface-themes';
 import { useSettingsPanelStore } from '@kortix/ui/internal/stores/settings-panel-store';
 import {
@@ -48,7 +36,6 @@ import {
   Sun,
 } from '@phosphor-icons/react';
 import * as React from 'react';
-import { useState } from 'react';
 import { INTERFACE_THEME_OPTIONS, ThemeSwatch, useInterfaceTheme } from './interface-theme';
 
 type MenuLink = {
@@ -148,64 +135,4 @@ export function ThemeSubmenu() {
       </DropdownMenuPortal>
     </DropdownMenuSub>
   );
-}
-
-/**
- * Log out, behind a confirmation.
- *
- * Returns the dialog as an element rather than rendering it inline, because it
- * MUST mount as a sibling of the dropdown, never inside its content: the menu
- * unmounts `DropdownMenuContent` on close, so a dialog living in there would be
- * torn down the instant the menu closed — which is the exact moment you click
- * "Log out".
- */
-export function useLogoutFlow(deferAfterClose: (fn: () => void) => void) {
-  const tI18nComplete = useTranslations('hardcodedUi.i18nComplete');
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-
-  const openConfirm = () => deferAfterClose(() => setConfirmOpen(true));
-
-  // `/auth` cannot be an anchor here: the navigation must run AFTER the session
-  // is actually gone, and an anchor would leave on the click instead. It is not
-  // a `router.push` either — `performSignOut` ends on a DOCUMENT load, which is
-  // the only thing that discards the App Router caches across an identity
-  // change. There is nothing to prefetch: a document load does not read the
-  // segment cache.
-  //
-  // `preventDefault` keeps the dialog UP. The alert dialog closes it on click, which used
-  // to leave the user staring at the unchanged app for as long as the sign-out
-  // took — up to the full step budget on a broken network — with nothing on
-  // screen saying anything was happening. The predictable response is a second
-  // click. `performSignOut` refuses re-entry, but the dialog is the honest
-  // place to say so. The document load is what actually closes this.
-  const performLogout = (event: React.MouseEvent) => {
-    event.preventDefault();
-    setPending(true);
-    void performSignOut();
-  };
-
-  const dialog = (
-    <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{tI18nComplete.raw('texted31daf7d840')}</AlertDialogTitle>
-          <AlertDialogDescription>{tI18nComplete.raw('textcf8f4cd95840')}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>
-            {tI18nComplete.raw('text19766ed6ccb2')}
-          </AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={pending} onClick={performLogout}>
-            {pending ? <Loading className="size-4 shrink-0" /> : null}
-            {pending
-              ? tI18nComplete.raw('textca9c32c53e90')
-              : tI18nComplete.raw('text49616145514e')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-
-  return { openConfirm, dialog };
 }

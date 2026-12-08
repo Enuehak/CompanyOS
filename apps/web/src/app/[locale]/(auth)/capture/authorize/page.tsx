@@ -27,7 +27,6 @@ import {
 import { deviceOs } from '@kortix/ui/internal/capture/use-capture-area';
 import { useWorkspaceDirectory } from '@kortix/ui/workspace/sidebar/use-workspace-directory';
 import { useAuth } from '@/features/providers/auth-provider';
-import { useSignedOutRedirect } from '@/lib/auth/use-signed-out-redirect';
 import { formatClock } from '@/lib/format-clock';
 import { useTranslations } from '@/i18n/use-translations';
 
@@ -56,7 +55,6 @@ function CaptureAuthorize() {
   const { user, isLoading: authLoading } = useAuth();
   const [typedCode, setTypedCode] = useState('');
 
-  useSignedOutRedirect();
 
   const grant = useCaptureDeviceGrant(user ? userCode : null);
   const approve = useApproveCaptureDevice();

@@ -12,7 +12,7 @@
 
 import { useTranslations } from '@/i18n/use-translations';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { ConnectorHandshake } from '@kortix/ui/markdown/setup-links/connector-handshake';
@@ -57,7 +57,6 @@ export function ChannelInstallComplete({
 }) {
   const t = useTranslations('hardcodedUi');
   const { user, isLoading } = useAuth();
-  const router = useRouter();
   const params = useSearchParams();
   const projectId = params.get('project') ?? '';
   const code = params.get('code') ?? '';
@@ -70,17 +69,13 @@ export function ChannelInstallComplete({
 
   useEffect(() => {
     if (isLoading) return;
-    if (!user) {
-      router.replace(`/auth?redirect=${encodeURIComponent(`${path}?${params.toString()}`)}`);
-      return;
-    }
     if (incomplete || posted.current) return;
     posted.current = true;
     complete(projectId, { code, state }).then(
       (result) => window.location.replace(result.redirect_url),
       (err: unknown) => setFailure(failureOf(err)),
     );
-  }, [isLoading, user, path, params, router, complete, incomplete, projectId, code, state]);
+  }, [isLoading, user, path, params, complete, incomplete, projectId, code, state]);
 
   const shown: Failure | null = user && incomplete ? 'expired' : failure;
   // Until the session is known there is nothing true to say about the install.

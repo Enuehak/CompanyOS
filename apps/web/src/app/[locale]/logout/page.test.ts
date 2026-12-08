@@ -14,27 +14,19 @@ function code(relPath: string): string {
     .replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
-describe('/logout signs the user out', () => {
-  test('runs the ONE shared sign-out, not a second implementation of it', () => {
+describe('/logout lands on the front door', () => {
+  test('redirects to the landing door instead of signing anything out', () => {
     const page = code('app/[locale]/logout/page.tsx');
-    expect(page).toContain('performSignOut()');
-    expect(page).toContain("from '@/lib/auth/perform-sign-out'");
-  });
-
-  test('does not hand-roll any part of the exit path', () => {
-    const page = code('app/[locale]/logout/page.tsx');
-    // Each of these would be a second copy of something performSignOut owns:
-    // the session end, the client-state reset, and the hard navigation that
-    // discards Next's caches. A soft router push would keep them.
+    expect(page).toContain('PROJECT_LANDING_PATH');
+    expect(page).toContain('router.replace');
+    expect(page).not.toContain('performSignOut');
     expect(page).not.toContain('supabase.auth.signOut');
     expect(page).not.toContain('resetClientState');
-    expect(page).not.toContain('router.push');
-    expect(page).not.toContain('router.replace');
   });
 });
 
 describe('/logout cannot become a sign-in loop', () => {
-  test('is public, so a signed-out visitor is never bounced to sign IN first', () => {
+  test('is public, so a visitor is never bounced elsewhere first', () => {
     const middleware = code('middleware.ts');
     const start = middleware.indexOf('const PUBLIC_ROUTES');
     const end = middleware.indexOf('];', start);

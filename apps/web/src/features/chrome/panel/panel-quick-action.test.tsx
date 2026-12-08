@@ -43,8 +43,8 @@ mock.module('@/features/workspace/project-selector/use-project-selector-data', (
 }));
 const realNav = await import('next/navigation');
 mock.module('next/navigation', () => ({ ...realNav, useRouter: () => ({ push: pushed, replace: () => {}, prefetch: () => {}, back: () => {} }) }));
-const realCookies = await import('@/lib/supabase/panel-cookies');
-mock.module('@/lib/supabase/panel-cookies', () => ({ ...realCookies, isInExtensionPanel: () => true }));
+const realCookies = await import('@/lib/chrome-panel');
+mock.module('@/lib/chrome-panel', () => ({ ...realCookies, isInExtensionPanel: () => true }));
 mock.module('./panel-channel', () => ({
   usePanelChannel: (cb: typeof onContext) => {
     onContext = cb;

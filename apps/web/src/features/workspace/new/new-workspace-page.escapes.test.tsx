@@ -14,8 +14,9 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { value: true, con
  * landed on a list without the workspace and could resubmit — the dogfood run
  * that filed KRTX-4551 watched exactly that happen during a slow managed
  * create. The page now omits both controls while `status === 'creating'` and
- * brings them back the moment the create resolves or fails; Log out stays
- * reachable in the account menu, so the page is never fully trapped.
+ * brings them back the moment the create resolves or fails. This fork has
+ * no sign-out, so the account menu offers no Log out row; the back pill and
+ * the desktop close button are the escapes.
  *
  * The top bar is a contract stub: it renders the back pill as a link when the
  * page passes `back`, and the trailing node when it passes `trailing` — the
@@ -55,15 +56,6 @@ mock.module('next/navigation', () => ({
 mock.module('@/features/providers/auth-provider', () => ({
   useAuth: () => ({
     user: { id: 'user-1', email: 'pr-demo@example.test', user_metadata: { name: 'Demo' } },
-    isLoading: false,
-  }),
-}));
-mock.module('@/lib/auth/use-signed-out-redirect', () => ({ useSignedOutRedirect: () => {} }));
-mock.module('@kortix/ui/internal/hooks/account/use-accounts-list', () => ({
-  useAccountsList: () => ({
-    data: [
-      { account_id: 'user-1', name: 'Personal', account_role: 'owner', is_primary_owner: true },
-    ],
     isLoading: false,
   }),
 }));

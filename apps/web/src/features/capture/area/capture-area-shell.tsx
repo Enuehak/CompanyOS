@@ -7,7 +7,6 @@ import {
   CaretDownIcon,
   CheckIcon,
   GearSixIcon,
-  SignOutIcon,
 } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { notFound, usePathname, useRouter } from 'next/navigation';
@@ -20,7 +19,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@kortix/ui/dropdown-menu';
 import { EntityAvatar } from '@kortix/ui/entity-avatar';
@@ -32,7 +30,7 @@ import { UserAvatar } from '@kortix/ui/user-avatar';
 import { EmptyState } from '@kortix/ui/empty-state';
 import { ErrorState } from '@kortix/ui/error-state';
 import { HubLink } from '@kortix/ui/internal/account-hub/account-hub-location';
-import { ThemeSubmenu, useLogoutFlow } from '@/features/layout/user-menu-shared';
+import { ThemeSubmenu } from '@/features/layout/user-menu-shared';
 import { useAuth } from '@/features/providers/auth-provider';
 import { useTranslations } from '@/i18n/use-translations';
 import { cn } from '@kortix/ui';
@@ -205,11 +203,6 @@ function ProfileMenu({ accountId }: { accountId: string }) {
   const tSidebar = useTranslations('sidebar');
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const deferAfterClose = (fn: () => void) => {
-    setOpen(false);
-    requestAnimationFrame(() => fn());
-  };
-  const { openConfirm, dialog } = useLogoutFlow(deferAfterClose);
   const email = user?.email ?? '';
   return (
     <>
@@ -241,15 +234,8 @@ function ProfileMenu({ accountId }: { accountId: string }) {
             </Link>
           </DropdownMenuItem>
           <ThemeSubmenu />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={openConfirm} size="sm">
-            <SignOutIcon />
-            {tSidebar('workspace.logOut')}
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {/* Sibling of the dropdown, never a child — see `useLogoutFlow`. */}
-      {dialog}
     </>
   );
 }

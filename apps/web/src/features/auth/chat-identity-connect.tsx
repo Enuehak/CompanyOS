@@ -9,7 +9,6 @@ import { useTranslations } from '@/i18n/use-translations';
  */
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@kortix/ui/button';
@@ -22,7 +21,6 @@ import {
   DetailRow,
 } from '@kortix/ui/internal/auth/auth-consent';
 import { ErrorStrip, Rise, StepHeader } from '@kortix/ui/internal/auth/auth-primitives';
-import { armPendingMfaAction, clearPendingMfaAction } from '@kortix/ui/internal/auth/mfa-pending-action';
 import { useAuth } from '@/features/providers/auth-provider';
 import type { ChatIdentityPreview } from '@kortix/sdk';
 
@@ -61,7 +59,6 @@ export function ChatIdentityConnect({
   const tI18nComplete = useTranslations('hardcodedUi.i18nComplete');
   const tHardcodedUi = useTranslations('hardcodedUi');
   const { user, isLoading } = useAuth();
-  const router = useRouter();
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -89,16 +86,6 @@ export function ChatIdentityConnect({
     };
   }, [isLoading, user, token, preview]);
 
-  // Leaving the page drops its armed step-up action.
-  useEffect(() => clearPendingMfaAction, []);
-
-  useEffect(() => {
-    if (isLoading) return;
-    if (!user) {
-      router.replace(`/auth?redirect=${encodeURIComponent(loginPath)}`);
-    }
-  }, [isLoading, user, loginPath, router]);
-
   if (isLoading || !user) {
     return <AuthPendingScreen />;
   }
@@ -121,12 +108,6 @@ export function ChatIdentityConnect({
     } catch (err) {
       setError((err as Error).message);
       setPhase('error');
-      // Refused because the account requires MFA: the step-up dialog opens
-      // (mfa-step-up.tsx). Once the code verifies, connect again without a
-      // second click.
-      if ((err as { code?: string }).code === 'account_mfa_required') {
-        armPendingMfaAction(() => void connect());
-      }
     }
   }
 

@@ -52,7 +52,6 @@ import {
   StackIcon as Layers,
   LifebuoyIcon as Lifebuoy,
   LockKeyIcon as LockKey,
-  SignOutIcon as LogOut,
   ChatsIcon as MessagesSquare,
   PaintBrushIcon as PaintBrush,
   PlugIcon as Plug,
@@ -1379,16 +1378,6 @@ export const menuRegistry: MenuItemDef[] = [
     actionId: 'conversationDensity',
     keywords:
       'density conversation verbosity compact minimal normal quiet activity thinking text detail steps working burst',
-  },
-  {
-    id: 'logout',
-    label: 'Log Out',
-    icon: LogOut,
-    group: 'view',
-    showIn: ['commandPalette', 'userMenu'],
-    kind: 'action',
-    actionId: 'logout',
-    keywords: 'log out sign out logout signout disconnect',
   },
 ];
 

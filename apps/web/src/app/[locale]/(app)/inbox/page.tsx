@@ -2,13 +2,10 @@
 
 import { inboxReturnHref } from '@/features/notifications/inbox-navigation';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
 
 import { useAuth } from '@/features/providers/auth-provider';
 import { AccountTopBar } from '@/features/workspace/account-top-bar';
 import { useTranslations } from '@/i18n/use-translations';
-import { performSignOut } from '@/lib/auth/perform-sign-out';
-import { useSignedOutRedirect } from '@/lib/auth/use-signed-out-redirect';
 import { NotificationInbox } from '@kortix/ui/internal/notifications/notification-inbox';
 
 /**
@@ -22,10 +19,6 @@ export default function InboxPage() {
   const common = useTranslations('common');
   const backHref = inboxReturnHref(useSearchParams().get('from'));
   const { user } = useAuth();
-  // Never cleared: `performSignOut` replaces the document.
-  const [signingOut, setSigningOut] = useState(false);
-  useSignedOutRedirect();
-
   return (
     <NotificationInbox
       settingsHref="/settings/sessions"
@@ -39,11 +32,6 @@ export default function InboxPage() {
             email={user?.email ?? null}
             name={user?.user_metadata?.name}
             avatarUrl={user?.user_metadata?.avatar_url}
-            signingOut={signingOut}
-            onLogOut={() => {
-              setSigningOut(true);
-              void performSignOut();
-            }}
             back={{
               href: backHref,
               label: backHref === '/workspaces' ? t('actions.back') : common('back'),

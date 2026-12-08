@@ -21,7 +21,7 @@ const nextConfig = stripComments(
 );
 
 /** Comments stripped; `//` spared when it is a URL scheme (matches
- *  `sign-out-navigation.test.ts`'s `stripComments`). */
+ *  the sign-out source tripwire's `stripComments`). */
 function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }

@@ -88,15 +88,6 @@ function GitHubSetup() {
     accountId && !installState && !installationId && !failureFlag,
   );
 
-  useEffect(() => {
-    if (!isLoading && !user) {
-      const currentUrl = new URL(window.location.href);
-      router.replace(
-        `/auth?returnUrl=${encodeURIComponent(currentUrl.pathname + currentUrl.search)}`,
-      );
-    }
-  }, [user, isLoading, router]);
-
   const goHome = useEffectEvent(() => router.replace(appHome));
 
   useEffect(() => {

@@ -9,11 +9,11 @@
 import { errorToast, infoToast, successToast, warningToast } from '@kortix/ui/toast';
 import type { UiTranslator } from '@/i18n/translator';
 import { kortixGetToken } from '@/lib/auth-token';
+import { FIXED_OWNER_ID } from '@/lib/owner';
 import { isBillingEnabled } from '@/lib/config';
 import { getEnv } from '@/lib/env-config';
 import { isDesktop } from '@kortix/ui/internal/lib/desktop';
 import { handleApiError } from '@kortix/ui/internal/lib/error-handler';
-import { getBrowserSession } from '@/lib/auth/browser-session';
 import {
   notifyPermissionRequest,
   notifyQuestion,
@@ -38,13 +38,7 @@ export function ensureKortixConfigured(tI18nComplete: UiTranslator): void {
     clientVersion: getEnv().VERSION
       ? `${isDesktop() ? 'desktop' : 'web'}/${getEnv().VERSION}`
       : undefined,
-    getUserId: async () => {
-      try {
-        return (await getBrowserSession())?.user?.id ?? null;
-      } catch {
-        return null;
-      }
-    },
+    getUserId: async () => FIXED_OWNER_ID,
     sandboxId: getEnv().SANDBOX_ID ?? null,
     billingEnabled: isBillingEnabled(),
     // Literal dotted process.env.NEXT_PUBLIC_* reads are the ONLY form Next's

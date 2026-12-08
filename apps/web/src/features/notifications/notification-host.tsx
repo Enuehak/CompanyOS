@@ -27,7 +27,6 @@
  */
 
 import { useAuth } from '@/features/providers/auth-provider';
-import { onBrowserAuthChange } from '@/lib/auth/browser-session';
 import { useTranslations } from '@/i18n/use-translations';
 import {
   dismissStaleNotificationToasts,
@@ -60,7 +59,6 @@ import {
   detectWebPush,
   ensureWebPush,
   hasWebPushSubscription,
-  reregisterWebPush,
   syncWebPush,
   wantsWebPush,
   webPushSupported,
@@ -110,22 +108,6 @@ function SignedInNotificationHost({ userId }: { userId: string }) {
     void detectWebPush();
     void ensureWebPush(userId);
   }, [enabled, permission, userId]);
-
-  // The MFA step-up upgrades this sign-in to aal2 in place, with no reload.
-  // The API stores the level at registration and sends Web Push for an
-  // account that requires MFA only to an aal2 subscription: register the
-  // existing one again, on any page. The auth provider caches the aal2 token
-  // before this listener runs.
-  useEffect(() => {
-    if (!webPushSupported()) return;
-    return onBrowserAuthChange((event) => {
-      if (event !== 'MFA_CHALLENGE_VERIFIED') return;
-      const state = useWebNotificationStore.getState();
-      if (wantsWebPush({ supported: true, enabled: state.preferences.enabled, permission: state.permission })) {
-        void reregisterWebPush();
-      }
-    });
-  }, []);
 
   // The SDK poll stops while the page is hidden. Where Web Push does not
   // reach this renderer, a hidden window keeps checking, so its OS

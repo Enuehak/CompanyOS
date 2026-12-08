@@ -18,7 +18,6 @@ import {
   StepHeader,
 } from '@kortix/ui/internal/auth/auth-primitives';
 import { useAuth } from '@/features/providers/auth-provider';
-import { useSignedOutRedirect } from '@/lib/auth/use-signed-out-redirect';
 import { formatClock } from '@/lib/format-clock';
 import { ComputerCapabilities } from '@kortix/ui/internal/tunnel/computer-connect';
 import { localizedCapabilityRegistry } from '@/features/tunnel/types';
@@ -61,7 +60,6 @@ function DeviceAuthorize() {
   const code = params.code as string;
   const { user, isLoading: authLoading } = useAuth();
 
-  useSignedOutRedirect();
 
   const { data: info, isLoading, error } = useDeviceAuthInfo(code);
   const approve = useApproveDeviceAuth();

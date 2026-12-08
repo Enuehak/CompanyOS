@@ -1,4 +1,3 @@
-import { performSignOut } from '@/lib/auth/perform-sign-out';
 import { errorToast, successToast } from '@kortix/ui/toast';
 import {
   cancelAccountDeletion,
@@ -109,7 +108,9 @@ export function useDeleteAccountImmediately() {
     mutationFn: deleteAccountImmediately,
     onSuccess: async (data) => {
       successToast(data.message);
-      await performSignOut();
+      // The account is gone: leave for the front door on a document load, so
+      // no cached rendering of it survives. There is no sign-out any more.
+      window.location.assign('/');
     },
     onError: (error: Error) => {
       errorToast(error.message || tI18nComplete.raw('textb7ef1459725d'));

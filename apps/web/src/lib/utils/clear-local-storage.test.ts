@@ -219,8 +219,8 @@ describe('clearUserLocalStorage', () => {
   });
 
   test('never touches document.cookie — `kortix_last_project` cannot be reached from here', () => {
-    // Load-bearing per ruling R12 (see `reset-client-state.ts`'s header and
-    // `lib/auth/sign-out-navigation.test.ts`'s tripwire): this function must
+    // Load-bearing per ruling R12 (see `reset-client-state.ts`'s header):
+    // this function must
     // have NO way to write a cookie, not merely "does not currently write
     // this one". A getter that throws on read proves the code path is never
     // exercised, not just that today's keys happen to survive.

@@ -29,15 +29,6 @@ mock.module('@/features/providers/auth-provider', () => ({
     isLoading: false,
   }),
 }));
-mock.module('@/lib/auth/use-signed-out-redirect', () => ({ useSignedOutRedirect: () => {} }));
-mock.module('@kortix/ui/internal/hooks/account/use-accounts-list', () => ({
-  useAccountsList: () => ({
-    data: [
-      { account_id: 'user-1', name: 'Personal', account_role: 'owner', is_primary_owner: true },
-    ],
-    isLoading: false,
-  }),
-}));
 // The owned empty account the create fills (`reusableEmptyAccount`).
 mock.module('@kortix/ui/workspace/sidebar/use-workspace-directory', () => ({
   useWorkspaceDirectory: () => ({

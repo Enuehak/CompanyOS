@@ -87,7 +87,6 @@ describe('locale rewrite onto app/[locale]', () => {
       '/mcp',
       '/install',
       '/download/macos',
-      '/auth/callback',
       '/scim/v2/Users',
       '/blog',
       '/blog/some-post',

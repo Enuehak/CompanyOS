@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { FactorRow, SecurityTabView, formatSecret, totpQrSrc } from './security-tab';
+import { SecurityTabView } from './security-tab';
 
 const headings = (html: string): string[] =>
   [...html.matchAll(/<h([23])[^>]*>([^<]*)<\/h\1>/g)].map((m) => m[2]);
@@ -12,26 +12,22 @@ describe('SecurityTabView', () => {
     const out = renderToStaticMarkup(
       <SecurityTabView
         copy={{
-          twoFactorTitle: 'Двофакторска аутентификација',
-          authenticatorApp: 'Апликација за аутентификацију',
-          addAuthenticatorApp: 'Додај апликацију за аутентификацију',
           devices: 'Уређаји',
           signOutOtherDevices: 'Одјави друге уређаје',
         }}
       />,
     );
-    expect(out).toContain('Двофакторска аутентификација');
     expect(out).toContain('Одјави друге уређаје');
-    expect(out).not.toContain('>Two-factor authentication<');
+    expect(out).not.toContain('>Devices<');
   });
 
   test('renders the pane heading and each section, in order', () => {
-    expect(headings(html())).toEqual(['Security', 'Two-factor authentication', 'Devices']);
+    expect(headings(html())).toEqual(['Security', 'Devices']);
   });
 
   test('renders every setting row, in order', () => {
     const out = html();
-    const rows = ['Authenticator app', 'Sign out other devices'];
+    const rows = ['Sign out other devices'];
     const positions = rows.map((label) => out.indexOf(`>${label}<`));
     expect(positions.some((p) => p < 0)).toBe(false);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -43,54 +39,6 @@ describe('SecurityTabView', () => {
 
   test('renders no password-change control — no password surface exists', () => {
     expect(html().toLowerCase()).not.toContain('password');
-  });
-});
-
-/**
- * `factorsError` (fed by `useMfa()`'s `factorsQuery.isError`) must render a
- * real error state with a retry action instead of falling through to the
- * "No second factor enrolled" empty-state copy — that copy is a factual
- * claim that the factor list came back empty, not that it failed to load.
- */
-describe('SecurityTabView — two-factor error state', () => {
-  test('a failed factors fetch shows an error, not the empty-state banner', () => {
-    const out = renderToStaticMarkup(<SecurityTabView factorsError />);
-    expect(out).toContain('load your authenticator apps');
-    expect(out).toContain('>Retry<');
-    expect(out).not.toContain('No second factor enrolled');
-  });
-
-  test('loading takes priority over the error state', () => {
-    const out = renderToStaticMarkup(<SecurityTabView factorsLoading factorsError />);
-    expect(out).not.toContain('load your authenticator apps');
-  });
-
-  test('no error by default — the empty-state banner renders instead', () => {
-    expect(html()).toContain('No second factor enrolled');
-  });
-});
-
-/**
- * The other two answers the factor list can give. Loading is a shape-matched
- * skeleton, not a blank gap; a populated list is its own answer, so neither
- * banner may appear next to it.
- */
-describe('SecurityTabView — two-factor list states', () => {
-  test('an in-flight factor list shows a skeleton, not a blank gap', () => {
-    const out = renderToStaticMarkup(<SecurityTabView factorsLoading />);
-    expect(out).toContain('animate-pulse');
-    expect(out).not.toContain('No second factor enrolled');
-  });
-
-  test('an enrolled factor renders as a row, with neither banner', () => {
-    const out = renderToStaticMarkup(
-      <SecurityTabView
-        factors={[{ id: 'f1', friendly_name: 'My phone', factor_type: 'totp', status: 'verified' }]}
-      />,
-    );
-    expect(out).toContain('My phone');
-    expect(out).not.toContain('No second factor enrolled');
-    expect(out).not.toContain('load your authenticator apps');
   });
 });
 
@@ -157,66 +105,5 @@ describe('SecurityTabView — devices list states', () => {
 
   test('no devices at all is said out loud, not left blank', () => {
     expect(html()).toContain('No signed-in devices');
-  });
-});
-
-describe('totpQrSrc', () => {
-  test('passes a data URL through untouched', () => {
-    const url = 'data:image/svg+xml;utf8,%3Csvg%3E%3C/svg%3E';
-    expect(totpQrSrc(url)).toBe(url);
-  });
-
-  test('wraps raw SVG into an encoded data URL', () => {
-    const out = totpQrSrc('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
-    expect(out.startsWith('data:image/svg+xml;utf8,')).toBe(true);
-    expect(out).toContain('%3Csvg');
-  });
-});
-
-describe('FactorRow', () => {
-  test('verified authenticator renders name and type, with no status badge', () => {
-    const factorHtml = renderToStaticMarkup(
-      <FactorRow
-        factor={{ id: 'f1', friendly_name: 'My phone', factor_type: 'totp', status: 'verified' }}
-        onRemove={() => {}}
-      />,
-    );
-    expect(factorHtml).toContain('My phone');
-    expect(factorHtml).toContain('Authenticator app (TOTP)');
-    expect(factorHtml).not.toContain('>verified<');
-    expect(factorHtml).toContain('Remove factor');
-  });
-
-  test('unnamed totp factor falls back to "Authenticator app"', () => {
-    const factorHtml = renderToStaticMarkup(
-      <FactorRow
-        factor={{ id: 'f2', factor_type: 'totp', status: 'unverified' }}
-        onRemove={() => {}}
-      />,
-    );
-    expect(factorHtml).toContain('Authenticator app');
-    expect(factorHtml).toContain('unverified');
-  });
-});
-
-describe('formatSecret', () => {
-  test('groups a TOTP secret in fours', () => {
-    expect(formatSecret('JBSWY3DPEHPK3PXP')).toBe('JBSW Y3DP EHPK 3PXP');
-    expect(formatSecret('ABCDEF')).toBe('ABCD EF');
-    expect(formatSecret('GEMUX5K72V6OB2V2N3GNFH4O5U5NXCWS')).toBe(
-      'GEMU X5K7 2V6O B2V2\nN3GN FH4O 5U5N XCWS',
-    );
-  });
-});
-
-describe('two-factor row status', () => {
-  test('a verified factor shows the On status, never the old session badge', () => {
-    const out = renderToStaticMarkup(
-      <SecurityTabView
-        factors={[{ id: 'f1', friendly_name: 'My phone', factor_type: 'totp', status: 'verified' }]}
-      />,
-    );
-    expect(out).toContain('On · Asked at sign-in and before sensitive changes');
-    expect(out).not.toContain('Session verified');
   });
 });

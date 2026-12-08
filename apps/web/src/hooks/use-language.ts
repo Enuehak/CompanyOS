@@ -3,8 +3,10 @@
 import { useAuth } from '@/features/providers/auth-provider';
 import { defaultLocale, locales, type Locale } from '@/i18n/config';
 import { getExplicitLocale, LOCALE_CHANGE_EVENT } from '@/i18n/locale';
-import { updateProfileMetadata } from '@/lib/auth/update-profile';
 import { useCallback, useEffect, useState } from 'react';
+
+/** The browser-stored locale choice. There is no profile to save it to any more. */
+const STORED_LOCALE_KEY = 'kortix-locale';
 
 export function useLanguage() {
   // Use AuthProvider's user to avoid unnecessary getUser calls
@@ -13,11 +15,19 @@ export function useLanguage() {
   const [isChanging, setIsChanging] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load locale on mount. Only profile metadata can switch away from English.
+  // Load locale on mount. The stored choice wins; only profile metadata can
+  // switch away from English, and there is no profile any more.
   useEffect(() => {
     let mounted = true;
 
-    const storedLocale = getExplicitLocale(user);
+    let stored: Locale | null = null;
+    try {
+      const raw = window.localStorage.getItem(STORED_LOCALE_KEY);
+      stored = raw && (locales as readonly string[]).includes(raw) ? (raw as Locale) : null;
+    } catch {
+      stored = null;
+    }
+    const storedLocale = stored ?? getExplicitLocale(user);
     if (mounted) {
       setLocale(storedLocale);
       setIsLoading(false);
@@ -58,11 +68,9 @@ export function useLanguage() {
       }
 
       try {
-        await updateProfileMetadata({ locale: newLocale });
-      } catch (error) {
-        console.warn('Error saving locale to user profile:', error);
-        setIsChanging(false);
-        return;
+        window.localStorage.setItem(STORED_LOCALE_KEY, newLocale);
+      } catch {
+        // Private mode: the in-memory choice still applies for this document.
       }
 
       // Update local state immediately

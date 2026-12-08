@@ -1,29 +1,15 @@
 /**
  * Shared auth token helpers.
  *
- * Provides Supabase JWT authentication for all requests.
- *
- * `getSupabaseAccessToken()` is the unified getter: returns the Supabase JWT.
- * Use it anywhere you need to authenticate against the sandbox proxy. The
- * token comes from the in-memory browser session (`lib/auth/browser-session.ts`);
- * the session cookie itself is HttpOnly and never read here.
- *
- * **Deduplication**: Multiple callers (SSE, health check, session fetch, etc.)
- * all call getSupabaseAccessToken() on page load simultaneously. The inflight
- * promise ensures only ONE session read runs at a time; all others piggyback.
- *
- * **Caching**: The resolved token is cached for TOKEN_CACHE_TTL (30s). Within
- * that window, subsequent calls return instantly. After TTL, the next call
- * refreshes from Supabase.
+ * There is no sign-in and no session in this fork: the app runs as the single
+ * fixed owner (`lib/owner.ts`) and the API answers without a token, so
+ * `getSupabaseAccessToken()` always resolves `null`. The cache machinery
+ * stays so the SDK's `getToken` seam (`kortixGetToken`, with its 401 hook)
+ * keeps its shape.
  */
 
-import { getBrowserSession } from '@/lib/auth/browser-session';
 import { sleep } from '@kortix/shared/guards';
 
-/** Max retries for token acquisition when the session route does not answer */
-const TOKEN_MAX_RETRIES = 2;
-/** Base delay between retries (ms) — doubles each attempt */
-const TOKEN_RETRY_BASE_DELAY = 300;
 /** How long to cache a resolved token (ms) */
 const TOKEN_CACHE_TTL = 30_000;
 /** Extra retries while auth cookies/session hydrate on first load */
@@ -252,25 +238,10 @@ export function __resetAuthTokenCacheForTests(): void {
 }
 
 /**
- * Internal: read the access token from the in-memory browser session
- * (`lib/auth/browser-session.ts`), which asks `GET /api/auth/session` when it
- * holds nothing fresh. The session cookie is HttpOnly: the server refreshes,
- * the browser never sees the refresh token.
- *
- * `force` (the API rejected the token though its `exp` is in the future, so it
- * was rotated or revoked server-side) asks the server for a refresh.
+ * Internal: no session exists to read a token from, so there is nothing to
+ * fetch. Kept as the `fetchTokenImpl` target so the retry/dedup machinery and
+ * the test seams above it keep working.
  */
-async function fetchToken(force = false): Promise<string | null> {
-  for (let attempt = 0; attempt <= TOKEN_MAX_RETRIES; attempt++) {
-    try {
-      const session = await getBrowserSession({ force: force && attempt === 0 });
-      return session?.access_token ?? null;
-    } catch {
-      // The session route did not answer: the session is unknown, not gone.
-    }
-    if (attempt < TOKEN_MAX_RETRIES) {
-      await sleep(TOKEN_RETRY_BASE_DELAY * 2 ** attempt);
-    }
-  }
+async function fetchToken(_force = false): Promise<string | null> {
   return null;
 }
