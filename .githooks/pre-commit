@@ -93,17 +93,9 @@ fi
 # Keep committed web manifests synchronized with staged content and route inputs.
 sh "$(cd "$(dirname "$0")/.." && pwd)/scripts/refresh-staged-web-artifacts.sh"
 
-# No top-level docs/ tree. Skills hold durable knowledge, the learnings ledger
-# holds incident rules, and the PR body holds detail. tests/unit/no-docs-tree.test.ts
-# and pre-push enforce the same rule.
-new_docs=$(git diff --cached --name-only --diff-filter=AR | grep -E '^docs/' || true)
-if [ -n "$new_docs" ]; then
-  echo "pre-commit: the repository has no docs/ tree. Refusing:" >&2
-  printf '  %s\n' $new_docs >&2
-  echo "  Put runbooks and specs in a skill (.agents/skills/<name>/references/)," >&2
-  echo "  incident rules in .agents/skills/learnings/entries/, and detail in the PR body." >&2
-  exit 1
-fi
+# docs/ is a kept tree in this fork (deployment and environment docs live
+# there), so new docs/ files commit freely. tests/unit/no-docs-tree.test.ts
+# allows it too. pre-push still enforces the upstream no-docs/ rule.
 
 # Translation catalogs keep their key order (apps/web/scripts/i18n-catalogs.mjs).
 # A conflict resolution that rebuilt them reordered every catalog twice
