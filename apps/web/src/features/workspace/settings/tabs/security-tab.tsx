@@ -86,9 +86,10 @@ interface SecurityTabCopy {
   noDevices: string;
   noDevicesDescription: string;
   devicesLoadFailed: string;
+  retry: string;
   signOutOtherDevices: string;
   signOutOtherDevicesDescription: string;
-}}
+}
 
 export const DEFAULT_SECURITY_TAB_COPY: SecurityTabCopy = {
   devices: 'Devices',
@@ -98,10 +99,11 @@ export const DEFAULT_SECURITY_TAB_COPY: SecurityTabCopy = {
   noDevices: 'No signed-in devices',
   noDevicesDescription: 'You are not signed in on any device right now.',
   devicesLoadFailed: 'Couldn’t load your signed-in devices',
+  retry: 'Retry',
   signOutOtherDevices: 'Sign out other devices',
   signOutOtherDevicesDescription:
     'Ends every other session signed in as you. This browser stays signed in.',
-}};
+};
 
 /** Presentational only — no hooks, no data fetching. Every prop is optional
  *  with a safe default so the bare `<SecurityTabView />` the test file

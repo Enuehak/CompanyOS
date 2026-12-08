@@ -32,6 +32,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           under (app) into client-side rendering at build time. */}
       <Suspense fallback={null}>
         <ProjectSwitchWatcher />
+      </Suspense>
       {/* Web Push for this browser, new-notification toasts, and
           `?notification=<id>` read marks. Signed-in only (KRTX-1742). Mounted
           here, not in the root layout, so marketing and other public pages
