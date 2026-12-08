@@ -3,16 +3,13 @@
 import { useCallback } from 'react';
 
 import { usePendingSnapshot } from '@/hooks/use-pending-snapshot';
-import { useTranslations } from '@/i18n/use-translations';
 import { isBillingEnabled } from '@/lib/config';
 import { useAccountState } from '@kortix/ui/internal/billing/index';
 import { useProjectCanRun } from '@kortix/ui/internal/hooks/projects/use-project-can-run';
 import {
-  billingDialogArgs,
   billingStateAllowsRun,
   resolveBillingState,
 } from '@kortix/ui/internal/lib/billing/billing-gate-state';
-import { useUpgradeDialogStore } from '@kortix/ui/internal/stores/upgrade-dialog-store';
 import { getProject } from '@kortix/sdk';
 import { contract, qk } from '@kortix/sdk/react';
 import { useQuery } from '@tanstack/react-query';
@@ -24,7 +21,6 @@ import { useQuery } from '@tanstack/react-query';
  * draft.
  */
 export function useProjectSendGate(projectId: string) {
-  const tI18nComplete = useTranslations('hardcodedUi.i18nComplete');
   // The project row (one database read), the same entry `useProjectCanRun`
   // reads: the detail reads the repository and must never hold a send.
   const { data: project } = useQuery({
@@ -36,7 +32,6 @@ export function useProjectSendGate(projectId: string) {
   const projectAccountId = project?.account_id ?? undefined;
   const { isLoading: billingLoading } = useProjectCanRun(projectId);
   const { data: accountState } = useAccountState({ accountId: projectAccountId });
-  const openUpgradeDialog = useUpgradeDialogStore((s) => s.openUpgradeDialog);
 
   // The account answer the send path waits on, readable after an await.
   const billing = usePendingSnapshot(isBillingEnabled() ? billingLoading : false, {
@@ -63,19 +58,14 @@ export function useProjectSendGate(projectId: string) {
     // Read through the snapshot, not this closure: after the await we are
     // running in a render that predates the answer, where `accountState` is
     // still undefined — see `usePendingSnapshot`.
-    const { accountState: currentAccountState, projectAccountId: currentProjectAccountId } =
-      billing.current();
+    const { accountState: currentAccountState } = billing.current();
 
     // Gate accounts that cannot run before navigating so we never strand the
     // user on a shell that cannot provision. Free accounts with the monthly
     // sandbox grant are allowed through because their state is `active`.
     const billingState = isBillingEnabled() ? resolveBillingState(currentAccountState) : null;
     if (isBillingEnabled() && !billingStateAllowsRun(billingState)) {
-      openUpgradeDialog({
-        ...billingDialogArgs(billingState, currentAccountState, currentProjectAccountId, tI18nComplete),
-        trigger: 'send_gate',
-      });
       throw new Error('Account cannot start a session');
     }
-  }, [billing, openUpgradeDialog, tI18nComplete]);
+  }, [billing]);
 }

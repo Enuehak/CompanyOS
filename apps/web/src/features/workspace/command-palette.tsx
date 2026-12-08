@@ -123,7 +123,6 @@ import { useProjectSessionTabsStore } from '@/stores/project-session-tabs-store'
 import { useProjectSwitchStore } from '@kortix/ui/internal/stores/project-switch-store';
 import { useSettingsPanelStore } from '@kortix/ui/internal/stores/settings-panel-store';
 import { openTabAndNavigate } from '@kortix/ui/internal/stores/tab-store';
-import { useUpgradeDialogStore } from '@kortix/ui/internal/stores/upgrade-dialog-store';
 import { type ConversationDensity, useUserPreferencesStore } from '@kortix/ui/internal/stores/user-preferences-store';
 import {
   type FeatureFlagKey,
@@ -1029,7 +1028,6 @@ export function CommandPalette() {
   const [pagePulse, setPagePulse] = useState(false);
   const pagePulseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reopenPaletteRef = useRef(false);
-  const openUpgradeDialog = useUpgradeDialogStore((s) => s.openUpgradeDialog);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const rawPathname = usePathname();
@@ -2294,10 +2292,7 @@ export function CommandPalette() {
 
   const handleOpenPlan = useCallback(() => {
     close();
-    // Previously opened NewInstanceModal, which no surface mounts — this
-    // command was a no-op. GlobalUpgradeModal is the live plan surface.
-    openUpgradeDialog({ reason: 'subscription_required', trigger: 'command_palette' });
-  }, [close, openUpgradeDialog]);
+  }, [close]);
 
   const handleSetTheme = useCallback(
     (newTheme: InterfaceThemeId) => {
