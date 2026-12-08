@@ -49,6 +49,28 @@ jobs:
           npm_config_engine_strict: "false"
       - name: Lint migrations (naming, ordering, snapshots)
         run: pnpm migrate:lint
+      # squawk-lint.ts supports darwin/linux only and throws on win32 unless
+      # $SQUAWK_BIN is set (see packages/db/scripts/squawk-lint.ts). This job
+      # runs on windows-latest, so install the pinned Windows binary from the
+      # same v2.59.0 release and point the script at it. The sha256 below was
+      # computed from the release asset (squawk-windows-x64.exe, 12468224
+      # bytes); bump version + hash together, as the script does for its own
+      # pinned platforms.
+      - name: Install squawk (Windows binary, pinned v2.59.0)
+        shell: bash
+        run: |
+          set -euo pipefail
+          squawk_dir="${RUNNER_TEMP}/squawk"
+          squawk_exe="${squawk_dir}/squawk.exe"
+          mkdir -p "$squawk_dir"
+          curl -fsSL -o "$squawk_exe" "https://github.com/sbdchd/squawk/releases/download/v2.59.0/squawk-windows-x64.exe"
+          expected="6ccbf58e9a8851879001dcab18b5a9631bd47376e7e577091ec2b58cf5e29b29"
+          actual="$(sha256sum "$squawk_exe" | cut -d' ' -f1)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::squawk checksum mismatch: expected $expected, got $actual"
+            exit 1
+          fi
+          echo "SQUAWK_BIN=$squawk_exe" >> "$GITHUB_ENV"
       - name: Lint migrations with squawk
         run: pnpm migrate:lint:squawk
       - name: Assert migration timestamp order
