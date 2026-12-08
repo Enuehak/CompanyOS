@@ -36,11 +36,9 @@ function render(overrides: Partial<ProjectSelectorViewProps>): string {
     createHref: '/workspaces/new',
     joiningInviteId: null,
     openingProjectId: null,
-    signingOut: false,
     onJoin: () => {},
     onOpenProject: () => {},
     onRetryAll: () => {},
-    onLogOut: () => {},
     createForm: createElement('form', { 'data-testid': 'create-form-slot' }),
     ...overrides,
   };

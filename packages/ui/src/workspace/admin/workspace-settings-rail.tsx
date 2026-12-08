@@ -3,8 +3,6 @@
 import { getProject } from '@kortix/sdk';
 import { contract, qk, useCaptureWorkspace, useFeatureFlag } from '@kortix/sdk/react';
 import {
-  CoinsIcon,
-  CreditCardIcon,
   FingerprintIcon,
   KeyIcon,
   MonitorPlayIcon,
@@ -70,8 +68,6 @@ const ACCOUNT_SECTION_ICONS: Record<WorkspaceAccountSectionKey, Icon> = {
   identity: FingerprintIcon,
   audit: ScrollIcon,
   help: QuestionIcon,
-  plan: CreditCardIcon,
-  usage: CoinsIcon,
 };
 
 /** The rail group drawn in the rail's footer instead of the scrolling list. */

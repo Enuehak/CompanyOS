@@ -105,6 +105,7 @@ const OPEN_GRAPH_LOCALE: Record<Locale, string> = {
   fr: 'fr_FR',
   es: 'es_ES',
   sr: 'sr_RS',
+  ko: 'ko_KR',
 };
 
 /** `og:locale` for the page's own locale and `og:locale:alternate` for the
