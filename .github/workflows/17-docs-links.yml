@@ -16,11 +16,12 @@ permissions:
 
 jobs:
   docs-links:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Check for empty markdown links
+        shell: bash
         run: |
           if grep -rn --include='*.md' -E '\]\( *\)|\[\]\(' README.md docs/; then
             echo "::error::Empty markdown link(s) found above"

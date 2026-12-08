@@ -24,13 +24,14 @@ permissions:
 
 jobs:
   rls-migration-check:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Check RLS migrations
+        shell: bash
         run: |
           set -e
           MIGRATIONS_DIR="packages/db/migrations"

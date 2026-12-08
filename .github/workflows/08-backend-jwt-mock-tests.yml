@@ -1,9 +1,14 @@
 # Backend jwt-mock tests (phase 2 slice).
 #
-# Runs the 15 backend test files 1단계 워커 27 fixed for owner auth
-# (commit 35f3df0b). Split in two jobs because the 6 integration-* files
-# need a real database (db-suites lane, local Supabase) while the 9 unit
-# files are hermetic and run with plain `bun test`.
+# Runs the 14 backend test files 1단계 워커 27 fixed for owner auth
+# (commit 35f3df0b). One job, not two: the free GitHub account allows
+# 20 concurrent jobs and this slice set has 20 workflows, so every
+# workflow gets exactly one job (one Windows VPS each). The 6
+# integration-* files run after the 8 hermetic unit files in the same
+# job: they need a real database (db-suites lane, local Supabase).
+# NOTE: src/middleware/auth-sso-sync.test.ts was deleted in phase 2
+# (its SAML JIT-on-JWT behavior was removed with Supabase auth), so
+# it is not in the unit list.
 name: 08 Backend jwt-mock tests
 
 on:
@@ -21,47 +26,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  unit:
-    name: jwt-mock unit tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 8.11.0 # package.json packageManager
-          run_install: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.4
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-        env:
-          npm_config_engine_strict: "false"
-      - name: Run jwt-mock unit tests
-        working-directory: apps/api
-        run: |
-          set -euo pipefail
-          # Hermetic baseline, same as apps/api/scripts/test.sh.
-          . ../../scripts/hermetic-test-env.sh
-          bun test --isolate \
-            src/__tests__/unit-auth-unavailable.test.ts \
-            src/__tests__/unit-combined-auth-sa.test.ts \
-            src/__tests__/unit-oauth-access-token-auth.test.ts \
-            src/__tests__/unit-preview-auth-principal.test.ts \
-            src/middleware/auth-characterization.test.ts \
-            src/middleware/auth-sso-sync.test.ts \
-            src/middleware/auth.test.ts \
-            src/sandbox-proxy/ws-proxy-computer-link.test.ts \
-            src/sandbox-proxy/ws-proxy-terminal-input-deadline.test.ts
-
-  integration:
-    name: jwt-mock integration tests (local Supabase)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  jwt-mock-tests:
+    name: jwt-mock tests (unit + integration)
+    runs-on: windows-latest
+    timeout-minutes: 60
     env:
       # Pin Supabase image pulls to ghcr.io (see .github/workflows/tests.yml):
       # the default public.ecr.aws quota is shared per runner IP and has
@@ -83,7 +51,24 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           npm_config_engine_strict: "false"
+      - name: Run jwt-mock unit tests
+        working-directory: apps/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Hermetic baseline, same as apps/api/scripts/test.sh.
+          . ../../scripts/hermetic-test-env.sh
+          bun test --isolate \
+            src/__tests__/unit-auth-unavailable.test.ts \
+            src/__tests__/unit-combined-auth-sa.test.ts \
+            src/__tests__/unit-oauth-access-token-auth.test.ts \
+            src/__tests__/unit-preview-auth-principal.test.ts \
+            src/middleware/auth-characterization.test.ts \
+            src/middleware/auth.test.ts \
+            src/sandbox-proxy/ws-proxy-computer-link.test.ts \
+            src/sandbox-proxy/ws-proxy-terminal-input-deadline.test.ts
       - name: Free the local Supabase ports
+        shell: bash
         run: |
           set -uo pipefail
           pnpm exec supabase stop --no-backup || true
@@ -96,8 +81,10 @@ jobs:
           done
       - name: Start the local Supabase stack
         # db-suites.ts expects the stack already running (autoStart: false).
+        shell: bash
         run: pnpm exec supabase start
       - name: Run jwt-mock integration tests
+        shell: bash
         run: |
           set -euo pipefail
           pnpm --filter kortix-api test:integration \
@@ -109,4 +96,5 @@ jobs:
             src/__tests__/integration-sso-required.test.ts
       - name: Stop the local Supabase stack
         if: always()
+        shell: bash
         run: pnpm exec supabase stop --no-backup || true

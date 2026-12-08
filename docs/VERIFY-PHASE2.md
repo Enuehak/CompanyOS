@@ -51,12 +51,12 @@
 | `19-rls-migration-check.yml` | 신규 RLS 마이그레이션 존재, `auth.role()` 0건, 마이그레이션 순서 검사 |
 | `20-full-test-suite.yml` | `pnpm test` 전체 (timeout 360분, 램 넉넉한 러너에서 실행) |
 
-공통: `on` = push + pull_request(브랜치 `personal/no-auth`) + `workflow_dispatch`, `runs-on: ubuntu-latest`, Node 22, pnpm 8.11.0, `pnpm install --frozen-lockfile` 후 자기 슬라이스만 실행. YAML 파싱 20개 전부 확인됨.
+공통: `on` = push + pull_request(브랜치 `personal/no-auth`) + `workflow_dispatch`, `runs-on: windows-latest` (2026-12-08 전환 — 무료 계정 동시 20잡 한도에 맞춰 잡 총 20개, 워크플로당 1잡·윈도우 VPS 1대 역할), Node 22, pnpm 8.11.0, `pnpm install --frozen-lockfile` 후 자기 슬라이스만 실행. bash를 쓰는 스텝(06·07·08·09·10·15·16·17·18·19)은 `shell: bash` (Git Bash)로 고정했다. YAML 파싱 20개 전부 확인됨. 08번은 unit+integration 2잡을 1잡으로 합쳤다 (잡 수 21 → 20).
 
 ### Actions 실행에 필요한 것
 
 1. GitHub 로그인: 2026-12-08 19:40 Google SSO로 로그인됨 (계정 Enuehak). 브라우저에서 Actions 실행이 가능하다.
-2. 브랜치 푸시: `git CLI` 푸시는 별도 토큰이 필요하다. 토큰이 없으면 브라우저에서 포크를 만들고 패치를 올리거나, 토큰 발급 후 푸시한다. **토큰 값을 채팅·커밋·로그에 적지 않는다.**
+2. 브랜치 푸시: `git CLI` 푸시는 별도 토큰이 필요하다. 토큰이 없으면 브라우저에서 포크를 만들고 패치를 올리거나, 토큰 발급 후 푸시한다. **토큰 값을 채팅·커밋·로그에 적지 않는다.** 원격 준비는 끝났다: `fork` 리모트 = `https://github.com/Enuehak/CompanyOS.git` (공개 포크, 기본 브랜치 `dev`, 2026-12-08 19:42 생성 확인됨, `git ls-remote fork HEAD` 응답 확인). `origin`은 상류 `kortix-ai/CompanyOS` 그대로 유지. 푸시 명령: `git push fork personal/no-auth` (토큰 필요).
 3. 푸시 후: GitHub 저장소 → Actions 탭 → 워크플로 01~20이 `personal/no-auth` 브랜치 push로 자동 실행된다. 수동 실행은 각 워크플로의 "Run workflow"를 쓴다.
 4. `20-full-test-suite.yml`은 램이 넉넉한 러너에서만 돌린다 (이 VM은 램 7.8GB로 부족).
 

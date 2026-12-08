@@ -22,11 +22,12 @@ permissions:
 
 jobs:
   owner-id-consistency:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Check owner ID consistency
+        shell: bash
         run: |
           set -e
           # .github 제외: 이 워크플로 파일 자체가 패턴 문자열을 포함한다.

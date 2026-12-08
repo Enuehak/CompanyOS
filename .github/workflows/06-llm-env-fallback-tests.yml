@@ -22,7 +22,7 @@ concurrency:
 jobs:
   llm-env-fallback:
     name: LLM env fallback unit test
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -42,6 +42,7 @@ jobs:
           npm_config_engine_strict: "false"
       - name: Run LLM env fallback unit test
         working-directory: apps/api
+        shell: bash
         run: |
           set -euo pipefail
           # Hermetic baseline, same as apps/api/scripts/test.sh.
