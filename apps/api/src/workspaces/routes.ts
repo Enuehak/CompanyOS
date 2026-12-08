@@ -16,7 +16,7 @@
  */
 import { createRoute, z } from '@hono/zod-openapi';
 
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { auth, ErrorSchema, errors, json, lenientBody, makeOpenApiApp } from '../openapi';
 import {
   DATA_BOUNDARY_FIELD,
@@ -141,7 +141,7 @@ export function registerWorkspaceRootRoutes(): void {
       description:
         'Every workspace the caller may open, across every account, in one request: most recently opened first, then by name. A workspace-bound key lists its one workspace. The legacy `GET /v1/projects` lists the bare project records: every account of a person, one account with `?account_id=`.',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       responses: { 200: json(z.array(WorkspaceSummarySchema), 'The caller’s workspaces'), ...errors(401) },
     }),
     ((c: AnyHandler) => listCallerWorkspaces(c)) as AnyHandler,
@@ -159,7 +159,7 @@ export function registerWorkspaceRootRoutes(): void {
       description:
         'Creates a new workspace with a new managed repository. Always a new workspace: an `account_id` answers 400. Send `Accept: text/event-stream` to stream the provision phases (`data: {type:"phase"}` frames, then one `done` frame with `project` and `workspace`, or one `error` frame). 403 `new_workspace_requires_person` for an API key, a service account, a workspace-bound key, an OAuth token bound to one workspace or an App viewer token (an OAuth token whose consent chose All my workspaces may create one); 403 `account_creation_restricted` where the deployment restricts it; 403 `impersonation_invalid`; 409 `provision_in_flight`.',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: { body: { content: { 'application/json': { schema: lenientBody(CREATE_FIELDS) } } } },
       responses: {
         201: json(WorkspaceSchema, 'The new workspace'),
@@ -181,7 +181,7 @@ export function registerWorkspaceRootRoutes(): void {
       description:
         'The workspace record, the caller’s `role`, its `state` and the `workspace` settings block. `current` names the workspace of a workspace-bound key.',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: { params: WorkspaceIdParam },
       responses: { 200: json(WorkspaceSchema, 'The workspace'), ...errors(401, 409), ...NotFound },
     }),
@@ -200,7 +200,7 @@ export function registerWorkspaceRootRoutes(): void {
       description:
         'Changes `name`, `icon`, `icon_glyph`, `default_branch`, `manifest_path` or `secret_default_strategy`. A key of the `workspace` settings block answers 400 `workspace_setting_read_only` with `field` and `writer` (the route that writes it) before anything is written.',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: {
         params: WorkspaceIdParam,
         body: {

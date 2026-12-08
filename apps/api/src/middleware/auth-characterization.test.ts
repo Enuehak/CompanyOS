@@ -67,9 +67,9 @@ mock.module('../iam/actor', () => ({
   loadTokenBinding: Object.assign(async () => null, { invalidate: () => {}, clear: () => {} }),
 }));
 
-const { supabaseAuth, combinedAuth, apiKeyAuth } = await import('./auth');
+const { ownerAuth, combinedAuth, apiKeyAuth } = await import('./auth');
 
-function appFor(auth: typeof supabaseAuth) {
+function appFor(auth: typeof ownerAuth) {
   const app = new Hono();
   app.use('/*', auth);
   app.get('/v1/projects/project-1', (c) => c.json({
@@ -90,7 +90,7 @@ function appFor(auth: typeof supabaseAuth) {
 }
 
 describe('auth principal characterization', () => {
-  for (const [name, auth] of [['supabaseAuth', supabaseAuth], ['combinedAuth', combinedAuth]] as const) {
+  for (const [name, auth] of [['ownerAuth', ownerAuth], ['combinedAuth', combinedAuth]] as const) {
     for (const [token, expected] of [
       ['kortix_sa_valid', { userId: 'sa-1', accountId: 'account-1', authType: 'service_account', tokenProjectId: null }],
       ['kortix_pat_valid', { userId: 'user-1', accountId: 'account-1', authType: 'pat', tokenProjectId: 'project-1' }],
@@ -120,14 +120,14 @@ describe('auth principal characterization', () => {
     });
   }
 
-  test('supabaseAuth accepts a sandbox key only on its allowed sink', async () => {
+  test('ownerAuth accepts a sandbox key only on its allowed sink', async () => {
     const app = new Hono();
-    app.use('/*', supabaseAuth);
+    app.use('/*', ownerAuth);
     app.post('/v1/platform/boot-timeline', (c) => c.json({ userId: c.get('userId' as never), accountId: c.get('accountId' as never), authType: c.get('authType' as never) }));
     const allowed = await app.request('/v1/platform/boot-timeline', { method: 'POST', headers: { Authorization: 'Bearer kortix_sb_valid' } });
     expect(allowed.status).toBe(200);
     expect(await allowed.json()).toEqual({ userId: 'account-1', accountId: 'account-1', authType: 'apiKey' });
-    expect((await appFor(supabaseAuth).request('/v1/projects/project-1', { headers: { Authorization: 'Bearer kortix_sb_valid' } })).status).toBe(401);
+    expect((await appFor(ownerAuth).request('/v1/projects/project-1', { headers: { Authorization: 'Bearer kortix_sb_valid' } })).status).toBe(401);
   });
 
   test('combinedAuth resolves preview cookie and rejects project scope on another project', async () => {

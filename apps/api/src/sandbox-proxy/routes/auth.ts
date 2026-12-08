@@ -1,10 +1,11 @@
 /**
  * Preview Auth Endpoint — POST /v1/p/auth
  *
- * Validates the user's JWT (from Authorization header) and sets a session
- * cookie (__preview_session) as a host-only cookie (no Domain= attribute).
- * This scopes the cookie to the exact origin that served the response,
- * enabling subdomain-based routing without ?token= on every request.
+ * Validates the user's bearer (Kortix token, or any other bearer as the fixed
+ * owner — no Supabase JWT check) and sets a session cookie (__preview_session)
+ * as a host-only cookie (no Domain= attribute). This scopes the cookie to the
+ * exact origin that served the response, enabling subdomain-based routing
+ * without ?token= on every request.
  *
  * Called by the frontend once on mount before loading a preview iframe.
  */
@@ -12,7 +13,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { validateSecretKey } from '../../repositories/api-keys';
 import { isKortixToken } from '../../shared/crypto';
-import { getSupabase } from '../../shared/supabase';
 import { makeOpenApiApp, json, auth, ErrorSchema } from '../../openapi';
 import { bearerToken } from '../../shared/bearer-token';
 
@@ -31,7 +31,7 @@ getAuthToken.openapi(
     tags: ['preview'],
     summary: 'Exchange a bearer token for a preview session cookie',
     description:
-      'Validates the Authorization bearer token (Supabase JWT or Kortix token) and ' +
+      'Validates the Authorization bearer token (Kortix token, or any other bearer as the fixed owner) and ' +
       'sets the host-only __preview_session cookie scoped to Path=/v1/p/, enabling ' +
       'subdomain-based preview routing without ?token= on every request.',
     ...auth,
@@ -50,21 +50,12 @@ getAuthToken.openapi(
       return c.json({ error: 'Missing Authorization header' }, 401);
     }
 
-    // Validate token
+    // Validate token: a Kortix token is checked against the api_keys table;
+    // any other bearer is the fixed owner (no Supabase JWT check).
     if (isKortixToken(token)) {
       const result = await validateSecretKey(token);
       if (!result.isValid) {
         return c.json({ error: result.error || 'Invalid Kortix token' }, 401);
-      }
-    } else {
-      try {
-        const supabase = getSupabase();
-        const { data: { user }, error } = await supabase.auth.getUser(token);
-        if (error || !user) {
-          return c.json({ error: 'Invalid or expired token' }, 401);
-        }
-      } catch {
-        return c.json({ error: 'Authentication failed' }, 401);
       }
     }
 

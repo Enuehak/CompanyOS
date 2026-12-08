@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { config } from '../config';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { errors, json, makeOpenApiApp } from '../openapi';
 import type { AppEnv } from '../types';
 
@@ -34,7 +34,7 @@ export const isBillingGateExemptPath = (path: string) => BILLING_GATE_EXEMPT_PAT
 // verify a signature or the internal bearer themselves).
 billingApp.use('*', async (c, next) => {
   if (isUnauthenticatedBillingPath(c.req.path)) return next();
-  return supabaseAuth(c, next);
+  return ownerAuth(c, next);
 });
 
 // Account state — always available (returns unlimited mock when billing disabled)
@@ -62,7 +62,7 @@ billingApp.route('/', creditsRouter);
 // Account deletion API (mounted at /v1/account/*). No billing gate: every
 // deployment deletes accounts, billing or not. Its billing steps (Stripe
 // cancel, wallet forfeit) find nothing to do without billing.
-accountDeletionApp.use('*', supabaseAuth);
+accountDeletionApp.use('*', ownerAuth);
 accountDeletionApp.route('/', accountDeletionRouter);
 
 function requireInternalCronAuth(c: Context<AppEnv>): Response | null {

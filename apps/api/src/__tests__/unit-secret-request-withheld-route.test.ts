@@ -20,12 +20,12 @@ const SESSION_ID = '55555555-5555-4555-8555-555555555555';
 const realIam = await import('../iam');
 mock.module('../iam', () => ({ ...realIam, PROJECT_ACTIONS }));
 // If anything in the import graph reaches `routes/projects.ts`, it attaches
-// `supabaseAuth` to every project route. Pass through; `buildApp` sets the
+// `ownerAuth` to every project route. Pass through; `buildApp` sets the
 // caller context the real middleware would.
 const realAuth = await import('../middleware/auth');
 mock.module('../middleware/auth', () => ({
   ...realAuth,
-  supabaseAuth: async (_c: unknown, next: () => Promise<void>) => next(),
+  ownerAuth: async (_c: unknown, next: () => Promise<void>) => next(),
 }));
 mock.module('../projects/lib/access', () => ({
   ...realAccess,

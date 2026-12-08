@@ -111,7 +111,7 @@ mock.module('../middleware/auth', () => ({
     }
     await next();
   },
-  supabaseAuth: async (c: any, next: any) => {
+  ownerAuth: async (c: any, next: any) => {
     await next();
   },
   apiKeyAuth: async (c: any, next: any) => {

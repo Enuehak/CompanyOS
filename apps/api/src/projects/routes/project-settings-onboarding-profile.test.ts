@@ -50,7 +50,7 @@ function projectRow(over: Record<string, unknown> = {}) {
 
 // ── Auth. Unlike `./project-detail-icon-patch.test.ts`, this suite does not
 // rely on leaving `./projects` (the file that runs `projectsApp.use('/*',
-// supabaseAuth)`) unimported: if anything in the import graph reaches
+// ownerAuth)`) unimported: if anything in the import graph reaches
 // `../index`, `./projects` loads transitively, the middleware is attached, and
 // every request would 401. So it replaces the middleware with a pass-through.
 // This must be registered BEFORE `./project-settings` is imported, or
@@ -58,7 +58,7 @@ function projectRow(over: Record<string, unknown> = {}) {
 const realAuth = await import('../../middleware/auth');
 mock.module('../../middleware/auth', () => ({
   ...realAuth,
-  supabaseAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
+  ownerAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('userId', USER_ID);
     return next();
   },

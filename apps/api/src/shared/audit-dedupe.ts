@@ -2,8 +2,8 @@
  * Bounded in-memory "first time in this window" gate for audit rows that only
  * need to record that something happened at least once per window.
  *
- * Same shape as `jwt-liveness.ts`: a Map with a hard size cap (oldest entry
- * evicted first) and a TTL. State is per API replica and lost on restart, so
+ * Same shape as the old JWT liveness module (removed with Supabase auth): a
+ * Map with a hard size cap (oldest entry evicted first) and a TTL. State is per API replica and lost on restart, so
  * the guarantee is "at least one row per key per window per replica", never
  * "exactly one". A new key, or a key whose window expired, is always admitted.
  */

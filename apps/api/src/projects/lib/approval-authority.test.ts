@@ -309,7 +309,7 @@ describe('non-human credentials cannot resolve approvals', () => {
 
 describe('the browser human (regression: the Supabase sessionId collision)', () => {
   test('a manager whose caller session is null CAN resolve — this is the dashboard', () => {
-    // `supabaseAuth` sets c.get('sessionId') to the SUPABASE AUTH session, and
+    // `ownerAuth` sets c.get('sessionId') to the SUPABASE AUTH session, and
     // threading that raw value in as callerSessionId made this branch
     // unreachable: every logged-in human tripped the session-bound refusal
     // above and got 403 "An agent cannot resolve its own approval" on every

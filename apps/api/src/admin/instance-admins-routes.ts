@@ -8,7 +8,7 @@
  * `allow_unverified_email: true`, after the caller confirmed whose account it is.
  *
  * `admin/index.ts` calls `registerInstanceAdminsRoutes()` after its
- * `supabaseAuth` + `requireAdmin` gate, so every route here already has a
+ * `ownerAuth` + `requireAdmin` gate, so every route here already has a
  * platform admin and `c.get('platformRole')`.
  */
 import { createRoute, z } from '@hono/zod-openapi';

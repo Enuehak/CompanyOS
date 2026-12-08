@@ -16,7 +16,7 @@ import { canonicalWorkspaceRoute, renameWorkspaceRouteParams } from '@kortix/sha
 import { Hono, type Context, type Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { mintWireMessageId } from '@kortix/sdk';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { projectSessions } from '@kortix/db';
 import { eq } from 'drizzle-orm';
 import { mcpResourceMetadataUrl, oauthIssuer } from '../oauth/discovery';
@@ -1399,7 +1399,7 @@ function challengeUnauthorized(c: Context, next: Next) {
       'WWW-Authenticate': `Bearer ${sent ? 'error="invalid_token", ' : ''}${metadata}, scope="${OAUTH_SCOPE_KORTIX}"`,
     });
   if (!sent) return challenge();
-  return supabaseAuth(c, next).catch((err) => {
+  return ownerAuth(c, next).catch((err) => {
     if (err instanceof HTTPException && err.status === 401) return challenge();
     // A token without the `kortix` scope: tell the client which scope to ask for.
     if (err instanceof HTTPException && err.status === 403 && err.message.startsWith('insufficient_scope')) {

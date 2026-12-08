@@ -62,7 +62,7 @@ const fake = createFakeDb({
 log = fake.log;
 
 mock.module('../middleware/auth', () => ({
-  supabaseAuth: async (c: any, next: any) => {
+  ownerAuth: async (c: any, next: any) => {
     c.set('userId', USER_ID);
     c.set('userEmail', 'oauth@example.test');
     await next();

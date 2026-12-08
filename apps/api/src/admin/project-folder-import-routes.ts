@@ -4,7 +4,7 @@
  * `POST /v1/admin/api/projects/:id/project-folder/import` (`?dry_run=1`).
  *
  * Operator only: `admin/index.ts` calls `registerProjectFolderImportRoutes()`
- * after its `supabaseAuth` + `requireAdmin` gate (a platform `admin` or
+ * after its `ownerAuth` + `requireAdmin` gate (a platform `admin` or
  * `super_admin`); no project membership is needed. Synchronous: more than
  * `PROJECT_FOLDER_IMPORT_ROUTE_LIMITS` (500 files, 25 MB) for the Drive is
  * refused with 413 `project_folder_import_use_script` and the batch script's

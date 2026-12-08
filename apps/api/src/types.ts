@@ -24,13 +24,13 @@ export interface AppContext {
 }
 
 // Context variables set by auth middleware (platform).
-// Single source of truth for everything apiKeyAuth / supabaseAuth / combinedAuth
+// Single source of truth for everything apiKeyAuth / ownerAuth / combinedAuth
 // write onto the Hono context — keep this in sync with middleware/auth.ts.
 export interface AuthVariables {
   userId: string;
   userEmail: string;
   accountId?: string;
-  authType?: 'supabase' | 'pat' | 'apiKey' | 'service_account' | 'oauth';
+  authType?: 'supabase' | 'pat' | 'apiKey' | 'service_account' | 'oauth' | 'owner';
   apiKeyType?: 'user' | 'sandbox';
   /** Sign in with Kortix: the OAuth client the `kortix_oat_` token was minted for. */
   oauthClientId?: string;

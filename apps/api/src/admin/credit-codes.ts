@@ -5,7 +5,7 @@
  * redemption count, and switch a code off. Customers redeem a code through
  * `POST /v1/billing/redeem-code` (billing/routes/credits.ts).
  *
- * `admin/index.ts` mounts this app after its `supabaseAuth` + `requireAdmin`
+ * `admin/index.ts` mounts this app after its `ownerAuth` + `requireAdmin`
  * gate. It carries no middleware of its own.
  */
 import { createRoute, z } from '@hono/zod-openapi';

@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { sql } from 'drizzle-orm';
 import type { AppEnv } from '../types';
 import { db } from '../shared/db';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { requireAdmin } from '../middleware/require-admin';
 import { config } from '../config';
 import { getTunnelServiceStatus } from '../tunnel';
@@ -11,7 +11,7 @@ import { makeOpenApiApp, json, errors, auth } from '../openapi';
 
 export const opsApp = makeOpenApiApp<AppEnv>();
 
-opsApp.use('/*', supabaseAuth);
+opsApp.use('/*', ownerAuth);
 opsApp.use('/*', requireAdmin);
 
 type CountRow = { count: number | string | null };

@@ -29,7 +29,7 @@ import { actorOf } from '../middleware/actor';
 import { auth, errors, json } from '../openapi';
 import { callerKortixSessionId } from '../middleware/caller-session';
 import { getRequestOnBehalfOf } from '../middleware/on-behalf-of';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { recordAuditEvent } from '../shared/audit';
 import { annotateAuditEvent, bindAuditPrincipal } from '../shared/audit-scope';
 import type { AppEnv } from '../types';
@@ -827,7 +827,7 @@ export function registerCaptureAgentRoutes(app: OpenAPIHono<AppEnv>) {
       tags: meTags,
       summary: 'Your timeline (or the person your session acts for) in your token’s account',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: { query: subjectQuery.omit({ user_id: true }) },
       responses: ok('The timeline'),
     }),
@@ -847,7 +847,7 @@ export function registerCaptureAgentRoutes(app: OpenAPIHono<AppEnv>) {
       tags: meTags,
       summary: 'Search your timeline (or the person your session acts for) in your token’s account',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: { query: searchQuery.omit({ user_id: true, scope: true }) },
       responses: { 200: json(C.CaptureSearchResultSchema, 'Hits, newest first'), ...errors(400, 403, 404) },
     }),
@@ -867,7 +867,7 @@ export function registerCaptureAgentRoutes(app: OpenAPIHono<AppEnv>) {
       tags: meTags,
       summary: 'One of your frames with its on-screen text and a signed video URL',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: { params: z.object({ frameId: z.string().uuid() }) },
       responses: ok('The frame'),
     }),

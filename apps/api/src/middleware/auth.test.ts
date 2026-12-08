@@ -185,7 +185,7 @@ mock.module('../iam/sso-sync', () => ({ ...realSsoSync, syncSsoMembership: async
 // refused connect, so a request through it ran past the 5 s test timeout.
 mock.module('../iam/actor', () => ({ ...realActor, buildActor: async () => null }));
 
-const { combinedAuth, supabaseAuth, deadCredential401 } = await import('./auth');
+const { combinedAuth, ownerAuth, deadCredential401 } = await import('./auth');
 
 function appWithProbe() {
   const app = new Hono();
@@ -233,7 +233,7 @@ function appWithProbe() {
 
 function appWithSandboxDescriptorProbe() {
   const app = new Hono();
-  app.use('/*', supabaseAuth);
+  app.use('/*', ownerAuth);
   app.get('/v1/projects/:projectId/runtime/prompt-attachments/:attachmentId', (c) =>
     c.json({ sandboxId: c.get('sandboxId' as never) }),
   );
@@ -553,7 +553,7 @@ describe('typed 401 for a credential the API can never take back', () => {
   // dead-credential breaker classifies it.
   function deadCredentialApp() {
     const app = new Hono();
-    app.use('/*', supabaseAuth);
+    app.use('/*', ownerAuth);
     // A probe handler: any hit here proves the gate let the request through,
     // which must never happen for a dead credential.
     app.post('/v1/platform/runtime-projection', (c) => c.json({ handler: 'ran' }));
@@ -610,7 +610,7 @@ describe('unknown-token attempt budget (pre-authentication, per client IP)', () 
 
   function supabaseApp() {
     const app = new Hono();
-    app.use('/*', supabaseAuth);
+    app.use('/*', ownerAuth);
     app.get('/v1/projects/:projectId', (c) => c.json({ ok: true }));
     return app;
   }

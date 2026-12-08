@@ -20,7 +20,7 @@ import type { Context } from 'hono';
 import { config } from '../config';
 import { lookupEmailsByUserIds } from '../accounts/core/owner-emails';
 import { logger } from '../lib/logger';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { auth, errors, json, makeOpenApiApp } from '../openapi';
 import { callerKortixSessionId } from '../middleware/caller-session';
 import { requestClientKey } from '../middleware/client-ip';
@@ -336,7 +336,7 @@ function registerDeviceGrantRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ['capture'],
       summary: 'Read a pending capture device sign-in (approval page)',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: { params: z.object({ user_code: z.string() }) },
       responses: {
         200: json(GrantSchema.extend({ accounts: z.array(AccountChoiceSchema) }), 'The sign-in request and the accounts it can sign into'),
@@ -363,7 +363,7 @@ function registerDeviceGrantRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ['capture'],
       summary: 'Approve a capture device sign-in into one of your accounts',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: {
         params: z.object({ user_code: z.string() }),
         body: {
@@ -428,7 +428,7 @@ function registerDeviceGrantRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ['capture'],
       summary: 'Deny a capture device sign-in',
       ...auth,
-      middleware: [supabaseAuth] as const,
+      middleware: [ownerAuth] as const,
       request: { params: z.object({ user_code: z.string() }) },
       responses: { 200: json(GrantSchema, 'The denied sign-in'), ...errors(401, 403, 404, 409, 429) },
     }),

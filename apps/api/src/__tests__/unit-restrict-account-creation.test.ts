@@ -24,7 +24,7 @@ let callerId = MEMBER_ID;
 let isPlatformAdminMock = false;
 
 mock.module('../middleware/auth', () => ({
-  supabaseAuth: async (c: any, next: any) => {
+  ownerAuth: async (c: any, next: any) => {
     c.set('userId', callerId);
     c.set('userEmail', 'caller@example.test');
     c.set('authType', 'supabase');

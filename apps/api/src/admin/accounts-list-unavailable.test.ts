@@ -16,7 +16,7 @@
  *
  * `db` is mocked (the harness pattern from `analytics-usage-unavailable.test.ts`
  * / `__tests__/e2e-ops-overview.test.ts`): the route is driven through the real
- * `adminApp` (with `supabaseAuth`/`requireAdmin` stubbed to pass through, same
+ * `adminApp` (with `ownerAuth`/`requireAdmin` stubbed to pass through, same
  * as `e2e-ops-overview.test.ts`), and every `select()` chain either resolves to
  * queued rows or rejects with the driver's 57014 error.
  */
@@ -63,7 +63,7 @@ mock.module('../shared/db', () => ({
 }));
 
 mock.module('../middleware/auth', () => ({
-  supabaseAuth: async (c: any, next: any) => {
+  ownerAuth: async (c: any, next: any) => {
     c.set('userId', '00000000-0000-4000-a000-000000000001');
     await next();
   },

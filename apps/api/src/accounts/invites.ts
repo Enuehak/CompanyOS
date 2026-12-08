@@ -5,7 +5,7 @@ import type { Context } from 'hono';
 import type { AppEnv } from '../types';
 import { config } from '../config';
 import { db, withDbTransaction } from '../shared/db';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { getSupabase } from '../shared/supabase';
 import { createInviteAcceptRateLimitMiddleware } from '../middleware/rate-limit';
 import { getMembership } from './core/app';
@@ -23,7 +23,7 @@ import { accountsView, projectsView } from '../workspaces/rows';
 export const accountInvitesRouter = makeOpenApiApp<AppEnv>();
 
 accountInvitesRouter.use('/:inviteId/accept', createInviteAcceptRateLimitMiddleware());
-accountInvitesRouter.use('/*', supabaseAuth);
+accountInvitesRouter.use('/*', ownerAuth);
 
 const InviteIdParam = z.object({ inviteId: z.string() });
 const InviteDescribeSchema = z

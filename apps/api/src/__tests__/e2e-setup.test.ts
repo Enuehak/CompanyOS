@@ -17,7 +17,7 @@ import { join, resolve } from 'path';
 import * as childProcess from 'node:child_process';
 
 mock.module('../middleware/auth', () => ({
-  supabaseAuth: async (c: any, next: any) => {
+  ownerAuth: async (c: any, next: any) => {
     c.set('userId', '00000000-0000-0000-0000-000000000000');
     c.set('userEmail', 'test@example.com');
     await next();

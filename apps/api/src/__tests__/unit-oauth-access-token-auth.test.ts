@@ -124,7 +124,7 @@ mock.module('../lib/sentry', () => ({ ...realSentry, setSentryUser: () => {} }))
 mock.module('../lib/request-context', () => ({ ...realRequestContext, setContextField: () => {} }));
 mock.module('../iam/sso-sync', () => ({ ...realSsoSync, syncSsoMembership: async () => {} }));
 
-const { combinedAuth, supabaseAuth } = await import('../middleware/auth');
+const { combinedAuth, ownerAuth } = await import('../middleware/auth');
 const { oauthApp } = await import('../oauth');
 const { newWorkspaceCallerDenial } = await import('../projects/new-workspace');
 const { newWorkspaceCallerOf } = await import('../projects/lib/new-workspace-caller');
@@ -201,7 +201,7 @@ describe('OAuth access tokens on the auth middlewares', () => {
   });
 
   test('a profile-only token is 403 insufficient_scope on the general API but reaches the identity probes', async () => {
-    const app = appWith(supabaseAuth);
+    const app = appWith(ownerAuth);
     const denied = await app.request('/v1/projects', {
       headers: { Authorization: 'Bearer kortix_oat_profile_only' },
     });
@@ -215,9 +215,9 @@ describe('OAuth access tokens on the auth middlewares', () => {
     expect((await me.json()).authType).toBe('oauth');
   });
 
-  test('supabaseAuth and combinedAuth resolve the same token to the same principal', async () => {
+  test('ownerAuth and combinedAuth resolve the same token to the same principal', async () => {
     const [a, b] = await Promise.all([
-      appWith(supabaseAuth).request('/v1/projects', {
+      appWith(ownerAuth).request('/v1/projects', {
         headers: { Authorization: 'Bearer kortix_oat_full' },
       }),
       appWith(combinedAuth).request('/v1/projects', {

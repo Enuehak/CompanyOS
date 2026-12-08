@@ -58,14 +58,14 @@ mock.module('../projects/lib/serializers', () => ({
 }));
 
 // Loading routes/projects.ts (via the serializers graph) registers
-// `projectsApp.use('/*', supabaseAuth)` — real credential verification, which
+// `projectsApp.use('/*', ownerAuth)` — real credential verification, which
 // would 401 every request before the route runs. Swap the registered
 // middleware for a passthrough: the suite sets the context fields the
 // middleware would have derived (authType, sessionId, agentGrant).
 const realAuth = await import('../middleware/auth');
 mock.module('../middleware/auth', () => ({
   ...realAuth,
-  supabaseAuth: async (_c: unknown, next: () => Promise<void>) => next(),
+  ownerAuth: async (_c: unknown, next: () => Promise<void>) => next(),
 }));
 mock.module('../projects/provider-transition/provider-transition-service', () => ({
   requestProviderTransition: async (input: { projectId: string; targetRaw: unknown }) => {

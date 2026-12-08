@@ -5,7 +5,7 @@
 // to that instance. We call them here (after middleware + mounts) so the final
 // registration order is byte-identical to the original file.
 import { accountsRouter } from './core/app';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { accountRequestGates } from './request-gates';
 import { iamRouter, registerIamRoutes } from './iam';
 import { auditRouter } from './audit';
@@ -22,7 +22,7 @@ import { registerSecretResourceRoutes } from './secret-resources';
 import { registerCaptureRoutes } from '../capture/account-routes';
 import { registerCaptureEnrollmentRoutes } from '../capture/enrollment-routes';
 
-accountsRouter.use('/*', supabaseAuth);
+accountsRouter.use('/*', ownerAuth);
 // Resolve the workspace in the path, then enforce its session policy (max
 // lifetime / idle timeout / force-logout) and its SSO rule (request-gates.ts).
 for (const gate of accountRequestGates()) accountsRouter.use('/*', gate);

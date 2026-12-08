@@ -227,7 +227,7 @@ function resetState() {
 const realAuthMiddleware = await import('../middleware/auth');
 mock.module('../middleware/auth', () => ({
   ...realAuthMiddleware,
-  supabaseAuth: async (c: any, next: any) => {
+  ownerAuth: async (c: any, next: any) => {
     if (c.req.header('Authorization') === `Bearer ${PROJECT_SANDBOX_TOKEN}`) {
       c.set('userId', ACCOUNT_ID);
       c.set('userEmail', '');

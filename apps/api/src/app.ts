@@ -4,7 +4,8 @@ import { installOperationRegistry } from './shared/operation-registry';
 import { createRoute, z } from '@hono/zod-openapi';
 import { config } from './config';
 import { auth, errors, json, makeOpenApiApp } from './openapi';
-import { combinedAuth, supabaseAuth } from './middleware/auth';
+import { combinedAuth, ownerAuth } from './middleware/auth';
+import { accessTokenGate } from './middleware/access-token';
 import { getPlatformRole } from './shared/platform-roles';
 
 // ─── Sub-Service Imports ────────────────────────────────────────────────────
@@ -14,8 +15,6 @@ import { accountsRouter } from './accounts';
 import { accountInvitesRouter } from './accounts/invites';
 import { adminApp } from './admin';
 import { authRouter } from './auth';
-import { headlessAuthRouter } from './auth/headless';
-import { authEmailHookApp, registerSendEmailHookRoutes } from './auth/send-email-hook';
 import { accountDeletionApp, billingApp } from './billing';
 import { notificationsApp } from './notifications/routes';
 import { drivesApp } from './drives/routes';
@@ -96,6 +95,12 @@ export { app };
 
 installHttpMiddleware(app);
 
+// Single-user fork: optional shared ACCESS_TOKEN gate for the whole /v1 API
+// (middleware/access-token.ts). Unset: local-only mode, passes everything.
+// Mounted here, before every mount, so no /v1 route escapes it. Public
+// non-/v1 surfaces (/health, /.well-known/*) are unaffected.
+app.use('/v1/*', accessTokenGate);
+
 for (const path of ['/.well-known/security.txt', '/robots.txt', '/sitemap.xml']) {
   app.get(path, (c) => wellKnownResponse(c.req.path) ?? c.notFound());
 }
@@ -116,7 +121,7 @@ registerProjectSnapshotStoreProxy(app);
 
 // /v1/capture/* — Kortix Capture device sign-in (public, RFC 8628), the
 // device credential endpoint (device token), the approval reads and the agent
-// tool's /v1/capture/me reads (per-route supabaseAuth). The account-scoped
+// tool's /v1/capture/me reads (per-route ownerAuth). The account-scoped
 // Capture routes live under /v1/accounts/:accountId/capture.
 import { createCaptureRouter } from './capture/device-routes';
 app.route('/v1/capture', createCaptureRouter());
@@ -131,12 +136,9 @@ app.route('/v1/cli/setup-events', createCliSetupEventsApp()); // POST: guided-se
 app.route('/v1/accounts', accountsRouter);
 // /v1/me[/devices] — the caller's identity, canonical name of /v1/accounts/me.
 app.route('/v1', meApp(accountsRouter));
-// /v1/auth/* — auth-side server endpoints (logout for now). Audit
-// events for login/logout/failed-login live in the auth middleware
-// + this router so SOC2 reviews see the full auth lifecycle.
-// Headless regular auth (signup / sign-in / magic link / social / refresh /
-// reset) — public, mounted BEFORE the bearer-gated auth router on the same prefix.
-app.route('/v1/auth', headlessAuthRouter);
+// /v1/auth/* — auth-side server endpoints (single-user fork: GET /user
+// only, answering the fixed owner; no sign-in, sign-out, MFA or password
+// routes remain).
 app.route('/v1/auth', authRouter);
 // SCIM 2.0 — separate auth (per-account bearer tokens, not Supabase JWT).
 // Mounted outside /v1 so IdPs configure the documented protocol URL.
@@ -163,7 +165,7 @@ app.openapi(
     tags: ['system'],
     summary: 'The caller’s platform role (admin gate)',
     ...auth,
-    middleware: [supabaseAuth] as const,
+    middleware: [ownerAuth] as const,
     responses: {
       200: json(
         z.object({ isAdmin: z.boolean(), role: z.string().nullable() }).openapi('UserRoles'),
@@ -211,7 +213,7 @@ app.route('/v1/drives', drivesApp); // personal, agent and company drives + thei
 // handler; the workspace fence lets that credential through (middleware/workspace-binding.ts).
 import { chromeApp, chromeConnectionsApp, chromeMasterSwitch, registerChromeRoutes } from './chrome/routes';
 app.use('/v1/chrome/*', chromeMasterSwitch);
-app.use('/v1/chrome/*', supabaseAuth);
+app.use('/v1/chrome/*', ownerAuth);
 registerChromeRoutes();
 app.route('/v1/chrome/connections', chromeConnectionsApp); // GET /v1/chrome/connections, PATCH|DELETE /v1/chrome/connections/:id
 app.route('/v1/chrome', chromeApp); // POST /v1/chrome/attach, /v1/chrome/release
@@ -220,7 +222,7 @@ app.route('/v1/chrome', chromeApp); // POST /v1/chrome/attach, /v1/chrome/releas
 // lets that credential through (middleware/workspace-binding.ts). The computer's
 // socket is the preview proxy's `/kortix/link` (sandbox-proxy/computer-link-socket.ts).
 import { computerLinkApp, registerComputerLinkRoutes } from './computer-link/routes';
-app.use('/v1/computer/*', supabaseAuth);
+app.use('/v1/computer/*', ownerAuth);
 registerComputerLinkRoutes();
 app.route('/v1/computer', computerLinkApp); // POST /v1/computer/link
 app.route('/v1/notifications', notificationsApp); // POST/DELETE /v1/notifications/device-token — mobile push registration
@@ -234,19 +236,19 @@ app.route('/v1/feedback', feedbackApp); // POST /v1/feedback — product feedbac
 // `authType` was never set and the handler's `authType !== 'apiKey'` guard
 // returned 403 for every relay. The daemon fire-and-forgets this call, so it
 // failed silently and no in-guest boot timeline was ever recorded.
-// supabaseAuth is the middleware carrying the sandbox-token path allowlist
+// ownerAuth is the middleware carrying the sandbox-token path allowlist
 // (middleware/auth.ts), which already lists `/boot-timeline`.
-app.use('/v1/platform/boot-timeline', supabaseAuth);
+app.use('/v1/platform/boot-timeline', ownerAuth);
 // Same wiring, same reason, for the daemon's runtime-projection push. A route
 // mounted without this is not "insecure" — it is UNREACHABLE, answering 403 to
 // every fire-and-forget push, in silence.
-app.use('/v1/platform/runtime-projection', supabaseAuth);
+app.use('/v1/platform/runtime-projection', ownerAuth);
 // Same for the daemon's per-family egress pin at boot (platform/routes/egress-pin.ts).
-app.use('/v1/platform/egress-pin', supabaseAuth);
+app.use('/v1/platform/egress-pin', ownerAuth);
 app.route('/v1/platform', platformApp); // /v1/platform, /v1/platform/sandbox/version
 // A project's sign-in token issuer: public OpenID configuration and key set
 // (apps/token-issuer-routes.ts). Mounted BEFORE projectsApp, whose `/*`
-// supabaseAuth would otherwise 401 an anonymous verifier.
+// ownerAuth would otherwise 401 an anonymous verifier.
 import { tokenIssuerApp } from './apps/token-issuer-routes';
 // App events: authenticated by the App's own token, so also before projectsApp.
 import { appEventsApp, registerAppEventRoutes } from './apps/event-routes';
@@ -283,7 +285,7 @@ app.route('/v1/mcp', createMcpApp((req) => dispatchInProcess(req, app)));
 // straight out of @kortix/starter so the text always matches this deploy. This is
 // what lets an agent in ANY harness, holding only the `kortix` binary and a token,
 // read the platform's own instructions with no repo checkout and no sandbox.
-// combinedAuth (not supabaseAuth) so a CLI `kortix_pat_` and the in-sandbox
+// combinedAuth (not ownerAuth) so a CLI `kortix_pat_` and the in-sandbox
 // KORTIX_TOKEN works; see ./skills/index.ts for the full auth rationale.
 app.use('/v1/skills', combinedAuth);
 app.use('/v1/skills/*', combinedAuth);
@@ -346,8 +348,6 @@ registerPhoneWebhookRoutes();
 app.route('/v1/webhooks/phone', phoneWebhookApp); // /v1/webhooks/phone/telnyx — Telnyx texts and calls (Ed25519-signed)
 registerImessageWebhookRoutes();
 app.route('/v1/webhooks/imessage', imessageWebhookApp); // hosted iMessage provider (HMAC-signed)
-registerSendEmailHookRoutes();
-app.route('/v1/webhooks/auth', authEmailHookApp); // /v1/webhooks/auth/send-email — Supabase Auth send-email hook (Standard Webhooks-signed)
 
 app.route('/v1/webhooks/sandbox', sandboxWebhooksApp); // /v1/webhooks/sandbox/platinum — provider lifecycle → close billing
 
@@ -388,10 +388,10 @@ app.route('/v1/setup-links', setupLinksPublicApp); // /v1/setup-links/{secret,co
 // Approval links — AUTHENTICATED, unlike the setup links above. The token names
 // which pending decision is being asked for; it never confers the right to make
 // it (see setup-links/approval-app.ts for why an approval must not be a bearer
-// capability). supabaseAuth 401s an anonymous hit so the page can bounce the
+// capability). ownerAuth 401s an anonymous hit so the page can bounce the
 // human through login and return them here.
 import { approvalLinksApp } from './setup-links/approval-app';
-app.use('/v1/approval-links/*', supabaseAuth);
+app.use('/v1/approval-links/*', ownerAuth);
 app.route('/v1/approval-links', approvalLinksApp); // GET /v1/approval-links/:token
 
 // Shared responses — PUBLIC, token-gated. One assistant response a member
@@ -422,7 +422,7 @@ app.route('/v1/artifacts', artifactContentApp); // GET /v1/artifacts/{s/:token,p
 if (!config.KORTIX_BILLING_INTERNAL_ENABLED) {
   app.route('/v1/setup', setupApp); // /v1/setup/install-status (public), rest (auth inside router)
 }
-// /v1/admin/* — admin console (accounts/users/ledger/credits). supabaseAuth +
+// /v1/admin/* — admin console (accounts/users/ledger/credits). ownerAuth +
 // requireAdmin enforced inside the router. Backs apps/web/src/app/admin/.
 app.route('/v1/admin', adminApp);
 

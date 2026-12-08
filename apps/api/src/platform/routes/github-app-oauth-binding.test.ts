@@ -20,7 +20,7 @@ process.env.FRONTEND_URL = 'https://dev.kortix.com';
 const realAuth = await import('../../middleware/auth');
 mock.module('../../middleware/auth', () => ({
   ...realAuth,
-  supabaseAuth: async (_c: unknown, next: () => Promise<void>) => next(),
+  ownerAuth: async (_c: unknown, next: () => Promise<void>) => next(),
 }));
 
 const { githubAppSetupRouter } = await import('./github-app');

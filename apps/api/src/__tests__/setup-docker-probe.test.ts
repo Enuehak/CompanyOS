@@ -19,7 +19,7 @@ import * as realChildProcess from 'child_process';
 const probe = { calls: 0, mode: 'hang-first' as 'hang-first' | 'missing' | 'timeout' | 'ok', blockMs: 0 };
 
 mock.module('../middleware/auth', () => ({
-  supabaseAuth: async (c: any, next: () => Promise<void>) => {
+  ownerAuth: async (c: any, next: () => Promise<void>) => {
     c.set('userId', '00000000-0000-0000-0000-000000000000');
     c.set('userEmail', 'agent@example.test');
     await next();

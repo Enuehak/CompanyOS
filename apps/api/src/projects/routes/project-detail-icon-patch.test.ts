@@ -122,7 +122,7 @@ mock.module('../lib/workspace-name', () => ({
 }));
 
 // Registers project-detail.ts's routes onto the shared `projectsApp` singleton. projects.ts
-// (which attaches the `supabaseAuth` middleware) is deliberately NOT imported,
+// (which attaches the `ownerAuth` middleware) is deliberately NOT imported,
 // so these requests need no Authorization header.
 const { projectsApp } = await import('../lib/app');
 (await import('./project-detail')).registerProjectDetailRoutes();

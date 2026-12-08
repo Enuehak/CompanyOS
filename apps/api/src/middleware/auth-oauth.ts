@@ -12,7 +12,7 @@ export const OAUTH_BOUND_REMEDY =
 
 /**
  * Sign in with Kortix: resolve a `kortix_oat_` OAuth access token to the user
- * who granted it. Shared by supabaseAuth and combinedAuth so both middlewares
+ * who granted it. Shared by ownerAuth and combinedAuth so both middlewares
  * hand a route the same principal (see unit-oauth-access-token-auth.test.ts).
  * Throws on any failure; sets the context and returns on success.
  */

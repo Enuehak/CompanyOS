@@ -3,7 +3,7 @@
  * (Config Volume Plan P3.2), `POST /v1/admin/api/projects/:id/config-volume/import`.
  *
  * Operator only: `admin/index.ts` calls `registerConfigImportRoutes()` after
- * its `supabaseAuth` + `requireAdmin` gate (a platform `admin` or
+ * its `ownerAuth` + `requireAdmin` gate (a platform `admin` or
  * `super_admin`); no project membership is needed. Synchronous: a config tree
  * over `CONFIG_IMPORT_ROUTE_LIMITS` (500 files, 25 MB) is refused with 413
  * `config_import_use_script` and the batch script's name. The import itself,

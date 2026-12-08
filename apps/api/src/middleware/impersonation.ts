@@ -1,6 +1,6 @@
 /**
  * Resolves the `X-Kortix-Impersonate` header into a request-scoped act-as
- * context. Runs INSIDE `supabaseAuth` / `combinedAuth`, immediately after the
+ * context. Runs INSIDE `ownerAuth` / `combinedAuth`, immediately after the
  * REAL user is resolved and before the route handler — see `withImpersonation`
  * in middleware/auth.ts for why it is wrapped there rather than mounted
  * globally (auth is mounted per sub-router, so a global `app.use('*')` would

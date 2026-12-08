@@ -5,7 +5,7 @@
  *   DELETE /v1/projects/:projectId/apps/:appId/runs/:runId   cancel a pending run
  *
  * Authenticated by the App's own `KORTIX_APP_TOKEN`, never a user credential,
- * so it is mounted BEFORE projectsApp, whose `/*` supabaseAuth would 401 it
+ * so it is mounted BEFORE projectsApp, whose `/*` ownerAuth would 401 it
  * (app.ts).
  */
 import { createRoute, z } from '@hono/zod-openapi';

@@ -11,7 +11,7 @@ const ctx = (authType?: string, sessionId?: string) =>
 
 describe('callerKortixSessionId', () => {
   test('a browser Supabase JWT is NOT session-bound, whatever sessionId holds', () => {
-    // THE BUG. supabaseAuth sets sessionId to the SUPABASE AUTH session so the
+    // THE BUG. ownerAuth sets sessionId to the SUPABASE AUTH session so the
     // per-account gate can do idle/force-logout. Treating it as a Kortix session
     // made every isolation guard classify a logged-in human as an agent:
     // approvals 403'd, the needs-input badge read 0, and a KaaB operator could

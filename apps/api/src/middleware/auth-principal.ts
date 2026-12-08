@@ -1,4 +1,5 @@
 import { Context } from 'hono';
+import { getOwnerPrincipal } from '../shared/owner';
 import { setSentryUser } from '../lib/sentry';
 import { setContextField } from '../lib/request-context';
 import { HTTPException } from 'hono/http-exception';
@@ -21,6 +22,20 @@ function keyScopeReadOnly403(method: string): HTTPException {
       headers: { 'content-type': 'application/json' },
     }),
   });
+}
+
+/** The fixed single owner (shared/owner.ts): no JWT, no session, no MFA. */
+export function ownerPrincipal(c: Context) {
+  const principal = getOwnerPrincipal();
+  c.set('userId', principal.userId);
+  c.set('userEmail', principal.userEmail);
+  c.set('authType', principal.authType);
+  setSentryUser({ id: principal.userId });
+  setContextField('authType', principal.authType);
+  setContextField('userId', principal.userId);
+  setContextField('authSessionId', '');
+  setContextField('userEmail', principal.userEmail);
+  auditLoginSuccess({ c, userId: principal.userId, authType: 'owner' });
 }
 
 export function serviceAccountPrincipal(c: Context, id: string, accountId: string, preview?: Preview) {

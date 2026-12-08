@@ -64,7 +64,6 @@ const XFF_ALLOW: Record<string, string> = {
   // Also `egressIpFromHeaders`, which reads cf-connecting-ip first for the
   // sandbox egress pin: a deliberate special case of the address rule.
   'shared/client-ip.ts': 'the one implementation',
-  'auth/gotrue.ts': 'sets the header on an outbound request to GoTrue',
   // TODO(follow-up): convert once the SCIM identity work lands on main.
   'scim/app.ts': 'open SCIM work edits this file; convert in a follow-up',
   // TODO(follow-up): convert once PR #7403 lands. The raw header is stored on

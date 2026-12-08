@@ -176,11 +176,13 @@ const envSchema = z.object({
   // `kortix self-host env set EMAIL_URL=…` turns it off. While it is on, a
   // password email proves nothing (iam/email-trust.ts). Unset on cloud.
   ENABLE_EMAIL_AUTOCONFIRM: optBoolFalse,
-  // Legacy symmetric (HS256) JWT secret of the Supabase project. When set, the
-  // API checks an HS256 access token's signature and expiry locally instead of
-  // asking GoTrue on every request (shared/jwt-verify.ts). Optional: without it
-  // HS256 tokens keep the per-request GoTrue round trip.
+  // Legacy symmetric (HS256) JWT secret of the Supabase project. Unused since
+  // Supabase auth was removed; kept so existing environments still parse.
   SUPABASE_JWT_SECRET: optStr,
+  // Single-user fork: shared token gating the /v1 API (middleware/access-token.ts).
+  // Unset or empty: local-only mode, no check. Set: Bearer or `access_token`
+  // cookie must equal it.
+  ACCESS_TOKEN: optStr,
 
   // ── Prompt attachment uploads (optional, non-secret) ────────────────────
   // `direct` (default): the client PUTs each file once to a signed Storage URL.
@@ -1672,6 +1674,7 @@ export const config = {
   KORTIX_PUBLIC_AUTH_PROVIDERS: env.KORTIX_PUBLIC_AUTH_PROVIDERS,
   ENABLE_EMAIL_AUTOCONFIRM: env.ENABLE_EMAIL_AUTOCONFIRM,
   SUPABASE_JWT_SECRET: env.SUPABASE_JWT_SECRET,
+  ACCESS_TOKEN: env.ACCESS_TOKEN,
   PROMPT_ATTACHMENT_UPLOAD_MODE: env.PROMPT_ATTACHMENT_UPLOAD_MODE,
   PROMPT_ATTACHMENT_CHUNK_BYTES: env.PROMPT_ATTACHMENT_CHUNK_BYTES,
 

@@ -22,7 +22,7 @@ describe('kortix chrome is reachable', () => {
     const route = appSource.indexOf("app.route('/v1/chrome/connections', chromeConnectionsApp)");
     expect(route).toBeGreaterThan(-1);
     for (const mount of [
-      "app.use('/v1/chrome/*', supabaseAuth)",
+      "app.use('/v1/chrome/*', ownerAuth)",
     ]) {
       const at = appSource.indexOf(mount);
       expect(at).toBeGreaterThan(-1);

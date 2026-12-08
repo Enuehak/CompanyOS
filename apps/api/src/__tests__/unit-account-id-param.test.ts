@@ -111,7 +111,7 @@ mock.module('../shared/db', () => ({
 }));
 
 mock.module('../middleware/auth', () => ({
-  supabaseAuth: async (c: any, next: any) => {
+  ownerAuth: async (c: any, next: any) => {
     c.set('userId', USER_ID);
     c.set('userEmail', 'owner@example.test');
     c.set('authType', 'supabase');

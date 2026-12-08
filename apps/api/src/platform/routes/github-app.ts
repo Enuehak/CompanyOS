@@ -30,7 +30,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createRoute, z } from '@hono/zod-openapi';
 import { resolveBaseUrl } from '../../channels/slack-manifest';
 import { config } from '../../config';
-import { supabaseAuth } from '../../middleware/auth';
+import { ownerAuth } from '../../middleware/auth';
 import { requireAdmin } from '../../middleware/require-admin';
 import { auth, errors, json, makeOpenApiApp } from '../../openapi';
 import { githubBackend } from '../../projects/git-backends/github';
@@ -513,7 +513,7 @@ githubAppSetupRouter.openapi(
     tags: ['platform'],
     summary: 'Build a GitHub App manifest + signed state for the self-host setup flow',
     ...auth,
-    middleware: [supabaseAuth, requireAdmin] as const,
+    middleware: [ownerAuth, requireAdmin] as const,
     request: {
       body: {
         content: { 'application/json': { schema: z.object({ org: z.string().optional() }) } },
@@ -1036,7 +1036,7 @@ githubAppSetupRouter.openapi(
     tags: ['platform'],
     summary: 'Instance GitHub identity + git backend status',
     ...auth,
-    middleware: [supabaseAuth, requireAdmin] as const,
+    middleware: [ownerAuth, requireAdmin] as const,
     responses: {
       200: json(
         z.object({
@@ -1164,7 +1164,7 @@ githubAppSetupRouter.openapi(
     tags: ['platform'],
     summary: "Configure managed-git by pasting an existing GitHub App's credentials + installation",
     ...auth,
-    middleware: [supabaseAuth, requireAdmin] as const,
+    middleware: [ownerAuth, requireAdmin] as const,
     request: {
       body: {
         content: {
@@ -1360,7 +1360,7 @@ githubAppSetupRouter.openapi(
     summary:
       'Configure managed-git via a personal/fine-grained access token instead of a GitHub App',
     ...auth,
-    middleware: [supabaseAuth, requireAdmin] as const,
+    middleware: [ownerAuth, requireAdmin] as const,
     request: {
       body: {
         content: {
@@ -1432,7 +1432,7 @@ githubAppSetupRouter.openapi(
     tags: ['platform'],
     summary: 'Disconnect the stored GitHub identity and git backend',
     ...auth,
-    middleware: [supabaseAuth, requireAdmin] as const,
+    middleware: [ownerAuth, requireAdmin] as const,
     responses: {
       200: json(z.object({ ok: z.literal(true) }), 'Cleared'),
       ...errors(401, 403, 409, 500),

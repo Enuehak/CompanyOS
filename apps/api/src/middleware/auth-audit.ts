@@ -51,7 +51,7 @@ export function auditLoginSuccess(args: {
   c: Context;
   userId: string;
   accountId?: string | null;
-  authType: 'supabase' | 'pat' | 'apiKey' | 'service_account' | 'oauth';
+  authType: 'supabase' | 'pat' | 'apiKey' | 'service_account' | 'oauth' | 'owner';
   metadata?: Record<string, unknown>;
 }): void {
   const credential = credentialFromContext((key) => args.c.get(key));

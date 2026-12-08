@@ -151,7 +151,7 @@ export function makeOpenApiApp<E extends Env = Env>() {
 
 /**
  * Route prefixes whose schemas are INTERNAL and must not appear in the public
- * spec. These routers are runtime-gated (admin: supabaseAuth + requireAdmin;
+ * spec. These routers are runtime-gated (admin: ownerAuth + requireAdmin;
  * ops: platform-admin) but `app.route()` still merges their typed definitions
  * into the shared registry, so `getOpenAPI31Document` would otherwise publish
  * admin credit-debit / tier-change / ops shapes to anyone hitting

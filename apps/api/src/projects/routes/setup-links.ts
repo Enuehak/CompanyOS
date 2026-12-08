@@ -2,7 +2,7 @@
  * Agent-minted SETUP LINKS — the authenticated half.
  *
  * The in-sandbox agent (its `KORTIX_TOKEN` is a
- * session-scoped PAT, accepted by supabaseAuth) calls these to mint a
+ * session-scoped PAT, accepted by ownerAuth) calls these to mint a
  * short-lived link it can hand to a human to (a) enter a project secret value,
  * or (b) sign in to a connector's app.
  * The link itself is resolved/submitted by the PUBLIC app at /v1/setup-links/*.

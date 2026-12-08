@@ -21,7 +21,7 @@ import { db } from '../shared/db';
 import { anyAccountMembershipOf } from '../iam/membership-read';
 import { hashSecretKey, randomAlphanumeric, secretKeyHashIsCurrent, verifySecretKey } from '../shared/crypto';
 import { scryptHashCandidatesAsync } from '../shared/token-hash';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { config } from '../config';
 import {
   oauthClients,
@@ -447,11 +447,11 @@ async function issueTokenPair(params: {
 
 export const oauthApp = makeOpenApiApp();
 
-oauthApp.use('/authorize/consent/:requestId', supabaseAuth);
-oauthApp.use('/authorize/consent', supabaseAuth);
+oauthApp.use('/authorize/consent/:requestId', ownerAuth);
+oauthApp.use('/authorize/consent', ownerAuth);
 oauthApp.use('/userinfo', oauthTokenAuth);
-oauthApp.use('/grants', supabaseAuth);
-oauthApp.use('/grants/*', supabaseAuth);
+oauthApp.use('/grants', ownerAuth);
+oauthApp.use('/grants/*', ownerAuth);
 
 // ─── GET /.well-known/oauth-authorization-server (mirror) ───────────────────
 

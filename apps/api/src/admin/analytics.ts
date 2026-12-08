@@ -6,7 +6,7 @@
  * users and accounts are active, is that number growing, and what does it cost.
  *
  * AUTH: this router carries NO middleware of its own. It is mounted inside
- * `adminApp` (admin/index.ts) AFTER `adminApp.use('*', supabaseAuth,
+ * `adminApp` (admin/index.ts) AFTER `adminApp.use('*', ownerAuth,
  * requireAdmin)`, so every route below inherits the platform-admin gate —
  * ANON → 401, authed non-admin → 403. Hono applies `use('*')` by path prefix, and
  * a sub-app mounted with `.route()` sits under that prefix, so the gate runs

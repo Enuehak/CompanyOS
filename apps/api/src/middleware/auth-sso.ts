@@ -6,7 +6,7 @@ import { extractSsoProviderId, syncSsoMembership } from '../iam/sso-sync';
  * when the JWT isn't from a SAML provider (returns before any DB work).
  *
  * MUST be called on EVERY Supabase-JWT success path — local AND network
- * verification, in BOTH supabaseAuth and combinedAuth. A token that fails local
+ * verification, in BOTH ownerAuth and combinedAuth. A token that fails local
  * (JWKS) verification falls back to the network `getUser()` path, and the
  * dashboard also hits combinedAuth routes; if the sync lives on only one of
  * those paths, SSO users whose requests take a different path are never

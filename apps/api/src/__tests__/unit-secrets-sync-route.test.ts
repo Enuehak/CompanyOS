@@ -23,7 +23,7 @@ mock.module('../iam', () => ({ ...realIam, PROJECT_ACTIONS }));
 const realAuth = await import('../middleware/auth');
 mock.module('../middleware/auth', () => ({
   ...realAuth,
-  supabaseAuth: async (_c: unknown, next: () => Promise<void>) => next(),
+  ownerAuth: async (_c: unknown, next: () => Promise<void>) => next(),
 }));
 
 const capabilities: string[] = [];

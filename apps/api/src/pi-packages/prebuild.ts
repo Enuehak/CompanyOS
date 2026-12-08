@@ -244,13 +244,13 @@ export async function prebuildPackages(nodeModules: string, names: readonly stri
 // No top-level `await` here on purpose: this file is imported (for
 // PREBUILT_FORMAT/types) by apps/api/src/pi-packages/bundle.ts, which is
 // reachable from apps/api/src/projects/routes/projects.ts — the file whose
-// own first statement registers the global `projectsApp.use('/*', supabaseAuth)`
+// own first statement registers the global `projectsApp.use('/*', ownerAuth)`
 // auth gate. A syntactic top-level await marks the WHOLE module graph above it
 // as an async module for the ES loader's evaluation order, which defers that
 // registration behind this promise. Any route file positioned later in the
 // barrel (projects/index.ts) — e.g. routes/turn-permissions.ts,
 // routes/monitors.ts — then registers on `projectsApp` before the auth
-// middleware, so its requests bypass supabaseAuth entirely (PROJ-38 regressed
+// middleware, so its requests bypass ownerAuth entirely (PROJ-38 regressed
 // from 401 to 403). See index.ts's identical warning on `mountLlmGateway` for
 // the same class of bug. `.then()` keeps this a synchronous module while the
 // CLI (`bun prebuild.ts <node_modules> <outDir> <package>...`) still runs to

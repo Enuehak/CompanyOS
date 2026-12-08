@@ -15,7 +15,7 @@ import {
 import { PROJECT_ACTIONS } from '../../iam';
 import { isProjectSessionPrincipal } from '../../iam/agent-scope';
 import { isAgentPrincipalActor } from '../../iam/actor';
-import { supabaseAuth } from '../../middleware/auth';
+import { ownerAuth } from '../../middleware/auth';
 import { RESPONSE_ISSUE_LIMIT, auth, defaultHook, errors, json, lenientBody } from '../../openapi';
 import { db } from '../../shared/db';
 import type { AppEnv } from '../../types';
@@ -168,7 +168,7 @@ async function sessionReadResponse(c: Context<AppEnv>, projectId: string, sessio
  * handler (`enforceTokenProjectScope`: no project in the path).
  */
 export function registerSessionLookupRoutes(): void {
-  sessionsApp.use('/*', supabaseAuth);
+  sessionsApp.use('/*', ownerAuth);
 
   sessionsApp.openapi(
     createRoute({

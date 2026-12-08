@@ -5,12 +5,6 @@ import { validateSecretKey } from '../repositories/api-keys';
 import { validateAccountToken } from '../repositories/account-tokens';
 import { validateServiceAccountToken } from '../repositories/service-accounts';
 import { isKortixToken, isAccountToken, isServiceAccountToken } from '../shared/crypto';
-import { getSupabase } from '../shared/supabase';
-import { decodeSupabaseJwtPayload, verifySupabaseJwt } from '../shared/jwt-verify';
-// From its own module, not '../shared/jwt-verify': five test files replace that
-// module wholesale, and a mock cannot be allowed to change how a real failure is
-// classified.
-import { isInconclusiveVerifyFailure } from '../shared/jwt-verify-outcome';
 import { setSentryUser } from '../lib/sentry';
 import { setContextField } from '../lib/request-context';
 import { auditLoginFail, auditLoginSuccess } from './auth-audit';
@@ -18,10 +12,7 @@ import { auditLoginFail, auditLoginSuccess } from './auth-audit';
 // shared/dead-credential-log.ts so the session gate can throw it without
 // pulling this module's whole import graph; re-exported here so every
 // existing importer keeps working.
-import {
-  INVALID_OR_EXPIRED_TOKEN_MESSAGE,
-  deadCredential401,
-} from '../shared/dead-credential-log';
+import { deadCredential401 } from '../shared/dead-credential-log';
 export { deadCredential401 } from '../shared/dead-credential-log';
 import { requestClientKey } from './client-ip';
 import { isOAuthAccessToken } from '../oauth/access-token';
@@ -30,7 +21,7 @@ import { withActor } from './auth-actor';
 import { beginStage } from '../lib/server-timing';
 import { presentedKortixToken, withTokenAttemptBudget } from './token-attempt-budget';
 
-import { serviceAccountPrincipal, patPrincipal, jwtPrincipal } from './auth-principal';
+import { serviceAccountPrincipal, patPrincipal, ownerPrincipal } from './auth-principal';
 import { gateAgentOperation } from './agent-operation-gate';
 import { resolveInProcessCaller } from './auth-in-process';
 import { applyOAuthAccessTokenPrincipal } from './auth-oauth';
@@ -126,25 +117,26 @@ async function resolveApiKeyAuth(c: Context, next: Next) {
 }
 
 /**
- * Supabase JWT auth (for billing, platform, admin routes).
- * Header-only — sets userId and userEmail in context on success.
+ * Owner auth (single-user fork, no Supabase JWT).
+ * Header-optional — sets the fixed owner principal on success.
  *
- * Also accepts CLI Personal Access Tokens (kortix_pat_...) — these carry
- * a real user_id from the account_tokens table, so the rest of the
- * pipeline (resolveAccountId, project access checks, etc.) works
- * unchanged.
+ * Machine credentials keep their own principal: service accounts, CLI PATs,
+ * OAuth access tokens and sandbox-scoped Kortix tokens are not user logins
+ * and still resolve through their validators. Anything else — a former
+ * Supabase JWT, an unknown bearer, or no header at all — is the owner.
+ * No JWT verification happens anywhere on this path.
  *
  * Selected runtime routes accept a session-scoped KORTIX_TOKEN. They never
  * return an upstream provider credential.
  */
-export async function supabaseAuth(c: Context, next: Next) {
+export async function ownerAuth(c: Context, next: Next) {
   // `Server-Timing: auth` spans credential verification, impersonation and the
   // IAM actor build — everything before the handler — and closes the moment
   // the handler starts (or the chain throws a 401/403).
   const endAuth = beginStage('auth');
   try {
     return await withTokenAttemptBudget(c, presentedKortixToken(c), () =>
-      resolveSupabaseAuth(c, () =>
+      resolveOwnerAuth(c, () =>
         applyImpersonation(c, () => withActor(c, () => (endAuth(), next()))),
       ),
     );
@@ -153,37 +145,20 @@ export async function supabaseAuth(c: Context, next: Next) {
   }
 }
 
-async function resolveSupabaseAuth(c: Context, next: Next) {
+async function resolveOwnerAuth(c: Context, next: Next) {
   if (await resolveInProcessCaller(c, next)) return;
-  const authHeader = c.req.header('Authorization');
-
-  // Same distinction as resolveApiKeyAuth (KRTX-2168).
-  if (!authHeader) {
-    auditLoginFail({ c, reason: 'missing_auth_header' });
-    throw new HTTPException(401, { message: 'Missing Authorization header' });
+  const token = bearerToken(c.req.header('Authorization'));
+  if (token) {
+    if (isServiceAccountToken(token)) return resolveServiceAccount(c, next, token);
+    if (isAccountToken(token)) return resolvePat(c, next, token);
+    if (isOAuthAccessToken(token)) {
+      await applyOAuthAccessTokenPrincipal(c, token);
+      return next();
+    }
+    if (isKortixToken(token) && sandboxTokenPathAllowed(asLegacyWorkspaceRoute(c.req.path))) return resolveSandboxToken(c, next, token);
   }
-
-  const token = bearerToken(authHeader);
-  if (token === null) {
-    auditLoginFail({ c, reason: 'invalid_auth_scheme' });
-    throw new HTTPException(401, {
-      message: 'Unsupported Authorization scheme: expected "Bearer <token>"',
-    });
-  }
-
-  if (!token) {
-    auditLoginFail({ c, reason: 'empty_token' });
-    throw new HTTPException(401, { message: 'Missing token' });
-  }
-
-  if (isServiceAccountToken(token)) return resolveServiceAccount(c, next, token);
-  if (isAccountToken(token)) return resolvePat(c, next, token);
-  if (isOAuthAccessToken(token)) {
-    await applyOAuthAccessTokenPrincipal(c, token);
-    return next();
-  }
-  if (isKortixToken(token) && sandboxTokenPathAllowed(asLegacyWorkspaceRoute(c.req.path))) return resolveSandboxToken(c, next, token);
-  return resolveJwt(c, next, token);
+  ownerPrincipal(c);
+  await next();
 }
 
 async function resolveServiceAccount(c: Context, next: Next, token: string) {
@@ -297,48 +272,4 @@ async function resolveSandboxToken(c: Context, next: Next, token: string) {
     return;
   }
 
-}
-
-async function resolveJwt(c: Context, next: Next, token: string) {
-  // Fast path: verify JWT locally (no network roundtrip)
-  const local = await verifySupabaseJwt(token);
-  if (local.ok) {
-    await jwtPrincipal(c, local.userId, local.email, local.payload as Record<string, unknown>, 'local');
-    await next();
-    return;
-  }
-
-  // Local verification reached no verdict (JWKS not loaded, unknown kid, or an
-  // algorithm this verifier does not implement) — fall back to the network.
-  if (!isInconclusiveVerifyFailure(local.reason)) {
-    // Token is definitively invalid (bad signature, expired, malformed)
-    auditLoginFail({ c, reason: `jwt_${local.reason}`, authType: 'jwt' });
-    throw new HTTPException(401, { message: INVALID_OR_EXPIRED_TOKEN_MESSAGE });
-  }
-
-  try {
-    const supabase = getSupabase();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser(token);
-
-    if (error || !user) {
-      auditLoginFail({
-        c,
-        reason: error?.message ?? 'jwt_network_invalid',
-        authType: 'jwt',
-      });
-      throw new HTTPException(401, { message: INVALID_OR_EXPIRED_TOKEN_MESSAGE });
-    }
-
-    const payload = decodeSupabaseJwtPayload(token);
-    await jwtPrincipal(c, user.id, user.email || '', (payload as Record<string, unknown> | null) ?? (user as unknown as Record<string, unknown>), 'network', undefined, user.email || undefined);
-    await next();
-  } catch (err) {
-    if (err instanceof HTTPException) throw err;
-    console.error('Auth error:', err);
-    auditLoginFail({ c, reason: 'auth_internal_error', authType: 'jwt' });
-    throw new HTTPException(401, { message: 'Authentication failed' });
-  }
 }

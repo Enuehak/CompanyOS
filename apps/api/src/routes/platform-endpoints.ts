@@ -1,7 +1,7 @@
 import { registerSalesReconciliation } from '../accounts/sales-reconciliation';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { auth, errors, json } from '../openapi';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { sendDemoRequestNotification } from '../lib/demo-request-email';
 import { logger } from '../lib/logger';
 import { CONTACT_FORM_MAX_FIELD_CHARS, saveContactForm } from '../platform/services/contact-forms';
@@ -99,7 +99,7 @@ app.openapi(
     tags: ['system'],
     summary: 'Update the maintenance config (admin only)',
     ...auth,
-    middleware: [supabaseAuth] as const,
+    middleware: [ownerAuth] as const,
     request: {
       body: { content: { 'application/json': { schema: MaintenanceSchema } } },
     },

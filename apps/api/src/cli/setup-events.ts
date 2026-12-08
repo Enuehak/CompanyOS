@@ -18,7 +18,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../types';
 import { auth, errors, json, makeOpenApiApp } from '../openapi';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { analyticsSource } from '../middleware/analytics-source';
 import { callerKortixSessionId } from '../middleware/caller-session';
 import { createSetupEventRateLimitMiddleware } from '../middleware/rate-limit';
@@ -172,7 +172,7 @@ export interface CliSetupEventsDeps {
 export function createCliSetupEventsApp(deps: CliSetupEventsDeps = {}) {
   const capture = deps.capture ?? captureProductEvent;
   const app = makeOpenApiApp<AppEnv>();
-  app.use('*', deps.authMiddleware ?? supabaseAuth);
+  app.use('*', deps.authMiddleware ?? ownerAuth);
   app.use('*', deps.rateLimitMiddleware ?? createSetupEventRateLimitMiddleware());
 
   app.openapi(

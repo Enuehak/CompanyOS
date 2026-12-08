@@ -6,8 +6,10 @@ let client: SupabaseClient | null = null;
 
 /**
  * Get singleton Supabase client with service role key.
- * Used for JWT auth verification (supabase.auth.getUser). Credit movements do
- * not use it: billing/wallet calls the wallet SQL functions over DATABASE_URL.
+ * Used for Storage and the auth.admin user-management calls. It is NOT used
+ * for session verification anymore: there is no user login in this fork.
+ * Credit movements do not use it: billing/wallet calls the wallet SQL
+ * functions over DATABASE_URL.
  */
 export function getSupabase(): SupabaseClient {
   if (!client) {

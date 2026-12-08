@@ -166,7 +166,7 @@ mock.module('../../llm-gateway/budgets', () => ({
 }));
 
 // Registers gateway-playground.ts's route onto the shared `projectsApp`
-// singleton. projects.ts (which attaches the `supabaseAuth` middleware) is
+// singleton. projects.ts (which attaches the `ownerAuth` middleware) is
 // deliberately NOT imported, so this request needs no Authorization header
 // — same technique as project-cli-token-list.test.ts.
 const { projectsApp } = await import('../lib/app');

@@ -27,7 +27,7 @@ process.env.FRONTEND_URL = 'https://dev.kortix.com';
 const realAuth = await import('../../middleware/auth');
 mock.module('../../middleware/auth', () => ({
   ...realAuth,
-  supabaseAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
+  ownerAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('userId', '00000000-0000-4000-a000-000000000001');
     return next();
   },

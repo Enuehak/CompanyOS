@@ -15,7 +15,7 @@ import { resolve } from 'path';
 import { execFile } from 'child_process';
 import { config } from '../config';
 import { getProvider } from '../platform/providers';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { eq, sql } from 'drizzle-orm';
 import { db, hasDatabase } from '../shared/db';
 import { isNoWorkspaceError } from '../shared/no-workspace';
@@ -48,7 +48,7 @@ setupApp.use('/*', async (c, next) => {
     return next();
   }
   // Everything else requires a valid Supabase JWT
-  return supabaseAuth(c, next);
+  return ownerAuth(c, next);
 });
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

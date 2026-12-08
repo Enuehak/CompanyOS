@@ -1,7 +1,7 @@
 /**
  * Admin console API (revived for the current backend).
  *
- * Mounted at /v1/admin, gated by supabaseAuth + requireAdmin (platform role
+ * Mounted at /v1/admin, gated by ownerAuth + requireAdmin (platform role
  * 'admin' | 'super_admin' in kortix.platform_user_roles). Backs the web admin
  * pages under apps/web/src/app/admin/.
  *
@@ -12,7 +12,7 @@
  */
 import { createRoute, z } from '@hono/zod-openapi';
 import type { AppEnv } from '../types';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { requestClientIp } from '../middleware/client-ip';
 import { requireAdmin } from '../middleware/require-admin';
 import { makeOpenApiApp, json, errors, auth } from '../openapi';
@@ -103,10 +103,10 @@ function accountsListUnavailableBody(): Record<string, unknown> {
 }
 
 // Every admin route requires a logged-in platform admin.
-adminApp.use('*', supabaseAuth, requireAdmin);
+adminApp.use('*', ownerAuth, requireAdmin);
 
 // Activity analytics. Mounted HERE — directly after the gate above and before
-// any route definition — so it inherits supabaseAuth + requireAdmin instead of
+// any route definition — so it inherits ownerAuth + requireAdmin instead of
 // re-declaring them. `analyticsApp` carries no middleware of its own; moving
 // this line above the `use('*')` would publish platform-wide activity data to
 // anonymous callers. `analytics-mount.test.ts` fails if that happens.

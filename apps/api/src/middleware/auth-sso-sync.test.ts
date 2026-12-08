@@ -39,7 +39,7 @@ mock.module('../lib/sentry', () => ({ ...realSentry, setSentryUser: () => {} }))
 // whatever unrelated file imports the missing name next, attributed to no test.
 mock.module('../lib/request-context', () => ({ ...realRequestContext, setContextField: () => {} }));
 
-const { supabaseAuth, combinedAuth, clearSsoSyncMemo } = await import('./auth');
+const { ownerAuth, combinedAuth, clearSsoSyncMemo } = await import('./auth');
 
 const SSO_PAYLOAD = { app_metadata: { provider: 'sso:prov-123', providers: ['sso:prov-123'] } };
 
@@ -70,20 +70,20 @@ describe('auth middleware runs SAML JIT sync on every Supabase-JWT path', () => 
     clearSsoSyncMemo();
   });
 
-  test('supabaseAuth LOCAL path syncs', async () => {
+  test('ownerAuth LOCAL path syncs', async () => {
     verifyResult = { ok: true, userId: 'u1', email: 'u1@corp.com', payload: SSO_PAYLOAD };
     const { ctx: c } = ctx(JWT);
-    await supabaseAuth(c, async () => {});
+    await ownerAuth(c, async () => {});
     expect(syncCalls).toHaveLength(1);
     expect(syncCalls[0].userId).toBe('u1');
     expect((syncCalls[0].jwtPayload as typeof SSO_PAYLOAD).app_metadata.provider).toBe('sso:prov-123');
   });
 
-  test('supabaseAuth NETWORK-fallback path syncs (the regression: kid not in cached JWKS)', async () => {
+  test('ownerAuth NETWORK-fallback path syncs (the regression: kid not in cached JWKS)', async () => {
     verifyResult = { ok: false, reason: 'no-key-for-kid' };
     networkUser = { id: 'u2', email: 'u2@corp.com', ...SSO_PAYLOAD };
     const { ctx: c } = ctx(JWT);
-    await supabaseAuth(c, async () => {});
+    await ownerAuth(c, async () => {});
     expect(syncCalls).toHaveLength(1);
     expect(syncCalls[0].userId).toBe('u2');
     expect((syncCalls[0].jwtPayload as typeof SSO_PAYLOAD).app_metadata.provider).toBe('sso:prov-123');
@@ -117,7 +117,7 @@ describe('SAML JIT sync runs once per login session, not once per request', () =
   const request = async (userId: string, payload: unknown) => {
     verifyResult = { ok: true, userId, email: `${userId}@corp.com`, payload };
     const { ctx: c } = ctx(JWT);
-    await supabaseAuth(c, async () => {});
+    await ownerAuth(c, async () => {});
   };
 
   beforeEach(() => {

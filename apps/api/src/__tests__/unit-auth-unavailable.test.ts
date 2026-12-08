@@ -57,7 +57,7 @@ mock.module('../lib/sentry', () => ({ ...realSentry, setSentryUser: () => {} }))
 mock.module('../lib/request-context', () => ({ ...realRequestContext, setContextField: () => {} }));
 mock.module('../iam/sso-sync', () => ({ ...realSsoSync, syncSsoMembership: async () => {} }));
 
-const { apiKeyAuth, combinedAuth, supabaseAuth } = await import('../middleware/auth');
+const { apiKeyAuth, combinedAuth, ownerAuth } = await import('../middleware/auth');
 
 function appWith(middleware: typeof combinedAuth) {
   const app = new Hono();
@@ -72,7 +72,7 @@ async function call(middleware: typeof combinedAuth, token: string, path = '/v1/
 
 describe('a credential lookup that failed answers 503, not 401', () => {
   for (const [name, middleware] of [
-    ['supabaseAuth', supabaseAuth],
+    ['ownerAuth', ownerAuth],
     ['combinedAuth', combinedAuth],
   ] as const) {
     test(`${name}: a personal token whose lookup failed`, async () => {
@@ -98,10 +98,10 @@ describe('a credential lookup that failed answers 503, not 401', () => {
     expect((await call(combinedAuth, 'kortix_key_bad')).status).toBe(401);
   });
 
-  test("supabaseAuth: a sandbox token whose lookup failed, on a box's route", async () => {
-    const res = await call(supabaseAuth, 'kortix_sb_down', '/v1/platform/egress-pin');
+  test("ownerAuth: a sandbox token whose lookup failed, on a box's route", async () => {
+    const res = await call(ownerAuth, 'kortix_sb_down', '/v1/platform/egress-pin');
     expect(res.status).toBe(503);
-    expect((await call(supabaseAuth, 'kortix_sb_bad', '/v1/platform/egress-pin')).status).toBe(401);
+    expect((await call(ownerAuth, 'kortix_sb_bad', '/v1/platform/egress-pin')).status).toBe(401);
   });
 
   test('apiKeyAuth: a key whose lookup failed', async () => {

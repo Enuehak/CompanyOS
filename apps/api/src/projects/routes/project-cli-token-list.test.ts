@@ -84,7 +84,7 @@ mock.module('../lib/access', () => ({
 }));
 
 // Registers project-credentials.ts's routes (registerProjectCredentialsRoutes) onto the shared `projectsApp`
-// singleton. projects.ts (which attaches the `supabaseAuth` middleware) is
+// singleton. projects.ts (which attaches the `ownerAuth` middleware) is
 // deliberately NOT imported, so this request needs no Authorization header.
 const { projectsApp } = await import('../lib/app');
 (await import('./project-credentials')).registerProjectCredentialsRoutes();

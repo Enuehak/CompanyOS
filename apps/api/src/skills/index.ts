@@ -24,7 +24,7 @@
  * operating instructions for Kortix, not secrets, but they are not public either:
  * they enumerate internal endpoints, token families, and connector plumbing, so
  * they stay behind a token rather than becoming an anonymous crawl target. Using
- * combinedAuth (rather than supabaseAuth) is what makes the two callers that
+ * combinedAuth (rather than ownerAuth) is what makes the two callers that
  * matter work with no new auth scheme: the CLI holding a `kortix_pat_`, and an
  * in-sandbox agent holding the platform-injected `KORTIX_TOKEN` session PAT.
  * Content is identical for every caller —

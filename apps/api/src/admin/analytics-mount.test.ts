@@ -1,6 +1,6 @@
 /**
  * The analytics router has NO auth middleware of its own — it relies entirely on
- * inheriting `adminApp.use('*', supabaseAuth, requireAdmin)`. That is a safe
+ * inheriting `adminApp.use('*', ownerAuth, requireAdmin)`. That is a safe
  * design only while the mount stays below the gate, and nothing in the type
  * system enforces the ordering.
  *

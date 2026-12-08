@@ -29,7 +29,7 @@ const { createFeedbackRateLimitMiddleware, resetRateLimiters } = await import(
 
 function app() {
   const h = new Hono<{ Variables: { userId: string } }>();
-  // Sets the identity the way supabaseAuth does before the limiter runs.
+  // Sets the identity the way ownerAuth does before the limiter runs.
   h.use('*', async (c, next) => {
     const id = c.req.header('x-test-identity');
     if (id) c.set('userId', id);

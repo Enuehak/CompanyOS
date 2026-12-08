@@ -7,7 +7,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { NOTIFICATION_KINDS, type NotificationKindName, type NotificationKindPreferences } from '@kortix/shared/notification-kinds';
 import type { AppEnv } from '../types';
 import { auth, errors, json, makeOpenApiApp } from '../openapi';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { createDeviceTokenReleaseRateLimitMiddleware } from '../middleware/rate-limit';
 import { isUuid } from '../shared/validate';
 import { pushDeviceTokenStore, type PushDeviceTokenStore } from './device-tokens';
@@ -225,7 +225,7 @@ export function createNotificationsApp(deps: NotificationsAppDeps = {}) {
   const store = () => deps.store ?? pushDeviceTokenStore();
   const services: NotificationServices = { ...LIVE_SERVICES, ...deps.services };
   const app = makeOpenApiApp<AppEnv>();
-  const authMiddleware = deps.authMiddleware ?? supabaseAuth;
+  const authMiddleware = deps.authMiddleware ?? ownerAuth;
   const isRelease = (c: Context) => c.req.method === 'POST' && c.req.path.endsWith('/device-token/release');
   // The release route is public: a signed-out app has no credential left.
   app.use('*', (c, next) => (isRelease(c) ? next() : authMiddleware(c, next)));

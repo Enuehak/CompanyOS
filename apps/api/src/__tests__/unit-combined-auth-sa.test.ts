@@ -80,7 +80,7 @@ mock.module('../lib/sentry', () => ({ ...realSentry, setSentryUser: () => {} }))
 mock.module('../lib/request-context', () => ({ ...realRequestContext, setContextField: () => {} }));
 mock.module('../iam/sso-sync', () => ({ ...realSsoSync, syncSsoMembership: async () => {} }));
 
-const { combinedAuth, supabaseAuth } = await import('../middleware/auth');
+const { combinedAuth, ownerAuth } = await import('../middleware/auth');
 
 function appWith(middleware: typeof combinedAuth) {
   const app = new Hono();
@@ -134,9 +134,9 @@ describe('combinedAuth accepts service-account bearers', () => {
     expect(await res.text()).toContain('Invalid service account');
   });
 
-  test('supabaseAuth and combinedAuth resolve the same SA token to the same principal', async () => {
+  test('ownerAuth and combinedAuth resolve the same SA token to the same principal', async () => {
     const [a, b] = await Promise.all([
-      appWith(supabaseAuth).request('/probe', {
+      appWith(ownerAuth).request('/probe', {
         headers: { Authorization: 'Bearer kortix_sa_live' },
       }),
       appWith(combinedAuth).request('/probe', {

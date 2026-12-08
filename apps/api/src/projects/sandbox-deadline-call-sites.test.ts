@@ -7,7 +7,7 @@ import { join, relative } from 'node:path';
 //
 // `isSandboxAuthored(apiKeyType, sessionId)` decides whether a request may extend
 // a sandbox's life. It reads ANY non-null session id as "the box authored this".
-// But `c.get('sessionId')` is overloaded — under `supabaseAuth` (and under
+// But `c.get('sessionId')` is overloaded — under `ownerAuth` (and under
 // `combinedAuth`'s JWT network-fallback branch) it is the SUPABASE AUTH SESSION
 // id, i.e. which browser login this is. Handing that value to this function makes
 // every logged-in human look like the sandbox, which silently disables:

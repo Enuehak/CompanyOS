@@ -17,8 +17,9 @@
  *   - Service-account tokens       (kortix_sa_…)  → the service-account id
  *   - OAuth access tokens (kortix_oat_…, `kortix` scope) → the granting user's id
  *   - Kortix API/sandbox tokens    (kortix_…)     → the owning account id
- *   - Supabase JWTs                               → the user's id
- * and enforces sandbox ownership via `canAccessPreviewSandbox`.
+ *   - Any other bearer                        → the fixed owner (no JWT check)
+ * and enforces sandbox ownership via `canAccessPreviewSandbox` — except for
+ * the owner, who owns every sandbox on this single-user instance.
  *
  * Returns the resolved *principal id* (the value callers thread through as the
  * downstream `userId` for signing X-Kortix-User-Context), or null on any
@@ -30,9 +31,7 @@ import { validateSecretKey } from '../repositories/api-keys';
 import { validateAccountToken } from '../repositories/account-tokens';
 import { validateServiceAccountToken } from '../repositories/service-accounts';
 import { isOAuthAccessToken, OAUTH_SCOPE_KORTIX, validateOAuthAccessToken } from '../oauth/access-token';
-import { decodeSupabaseJwtPayload, verifySupabaseJwt } from '../shared/jwt-verify';
-import { isInconclusiveVerifyFailure } from '../shared/jwt-verify-outcome';
-import { getSupabase } from '../shared/supabase';
+import { getOwnerPrincipal } from '../shared/owner';
 import { canAccessPreviewSandbox, previewAdminMfaRequired, resolveSandboxProjectId } from '../shared/preview-ownership';
 import { bindAuditPrincipal } from '../shared/audit-scope';
 import { previewActorFields } from './preview-audit';
@@ -99,8 +98,8 @@ const UNAUTHORIZED: PreviewPrincipalResult = { refusal: 'unauthorized' };
 
 /**
  * Authenticate a preview credential (PAT, service-account token, account API
- * key, or Supabase JWT) for one sandbox, and return the principal it proves
- * with the session the credential is bound to.
+ * key, or any other bearer as the fixed owner) for one sandbox, and return
+ * the principal it proves with the session the credential is bound to.
  */
 export async function authenticatePreviewPrincipalDetailed(
   token: string | null | undefined,
@@ -212,42 +211,22 @@ export async function authenticatePreviewPrincipalResult(
       );
     }
 
-    // Supabase JWT — fast local verify, network fallback when the local
-    // verifier cannot reach a verdict. Route on the SAME predicate as both auth
-    // middlewares: a hand-listed reason set here once omitted
-    // `unsupported-alg:HS256`, so every preview origin answered "Sign in" to a
-    // valid legacy-signed session while `/v1/p/...` served it.
-    const local = await verifySupabaseJwt(token);
-    if (local.ok) {
-      bindAuditPrincipal(
-        previewActorFields({ kind: 'user', principalId: local.userId, sandboxAuthored: false, method: 'jwt' }),
-      );
-      const adminMfaVerified = local.payload?.aal === 'aal2';
-      return admit(sandboxId, {
-        userId: local.userId,
+    // Any other bearer — a former Supabase JWT, or none at all that matched
+    // above — is the fixed single owner. No JWT verification: the owner owns
+    // every sandbox on this instance, so no ownership check runs here either.
+    // The ACCESS_TOKEN gate at the app entry is the boundary.
+    bindAuditPrincipal(
+      previewActorFields({ kind: 'user', principalId: getOwnerPrincipal().userId, sandboxAuthored: false, method: 'owner' }),
+    );
+    return {
+      principal: {
+        userId: getOwnerPrincipal().userId,
         sessionId: null,
         principalKind: 'user',
         sandboxAuthored: false,
-        adminMfaVerified,
-      });
-    }
-    if (!isInconclusiveVerifyFailure(local.reason)) return UNAUTHORIZED;
-
-    const supabase = getSupabase();
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-    if (error || !user) return UNAUTHORIZED;
-    bindAuditPrincipal(
-      previewActorFields({ kind: 'user', principalId: user.id, sandboxAuthored: false, method: 'jwt' }),
-    );
-    // The network verified the token; its own claims carry the level.
-    const adminMfaVerified = decodeSupabaseJwtPayload(token)?.aal === 'aal2';
-    return admit(sandboxId, {
-      userId: user.id,
-      sessionId: null,
-      principalKind: 'user',
-      sandboxAuthored: false,
-      adminMfaVerified,
-    });
+        adminMfaVerified: false,
+      },
+    };
   } catch (err) {
     console.warn('[preview-auth] token validation error:', (err as Error)?.message || err);
     return UNAUTHORIZED;

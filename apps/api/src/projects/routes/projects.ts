@@ -9,7 +9,7 @@ import { ACCOUNT_ACTIONS, assertAuthorized, authorize, listAccessible } from '..
 import { actorOf } from '../../iam/actor';
 import { setContextField } from '../../lib/request-context';
 import { analyticsSource } from '../../middleware/analytics-source';
-import { supabaseAuth } from '../../middleware/auth';
+import { ownerAuth } from '../../middleware/auth';
 import { auth, errors, json, lenientBody } from '../../openapi';
 import { db } from '../../shared/db';
 import { kickProjectTemplatePrebuilds } from '../../snapshots/builder';
@@ -199,7 +199,7 @@ async function listAccountProjects(c: Context, scope: AccountScope) {
 }
 
 export function registerProjectsRoutes(): void {
-  projectsApp.use('/*', supabaseAuth);
+  projectsApp.use('/*', ownerAuth);
 
   projectsApp.openapi(
     createRoute({

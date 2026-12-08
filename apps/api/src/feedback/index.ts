@@ -9,7 +9,7 @@ import type { MiddlewareHandler } from 'hono';
 import { feedback, type Database } from '@kortix/db';
 import type { AppEnv } from '../types';
 import { auth, errors, json, makeOpenApiApp } from '../openapi';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { createFeedbackRateLimitMiddleware } from '../middleware/rate-limit';
 import { db as defaultDb } from '../shared/db';
 
@@ -82,7 +82,7 @@ export function createFeedbackApp(deps: FeedbackAppDeps = {}) {
   const app = makeOpenApiApp<AppEnv>();
   // Auth resolves the identity first; the limiter reads it after. Both are
   // app-level so the typed handler keeps full inference.
-  app.use('*', deps.authMiddleware ?? supabaseAuth);
+  app.use('*', deps.authMiddleware ?? ownerAuth);
   app.use('*', deps.rateLimitMiddleware ?? createFeedbackRateLimitMiddleware());
 
   app.openapi(

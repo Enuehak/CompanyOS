@@ -22,7 +22,7 @@ let ambientTaken = true;
 const realAuth = await import('../../middleware/auth');
 mock.module('../../middleware/auth', () => ({
   ...realAuth,
-  supabaseAuth: async (c: { set(k: string, v: unknown): void }, next: () => Promise<void>) => {
+  ownerAuth: async (c: { set(k: string, v: unknown): void }, next: () => Promise<void>) => {
     c.set('userId', USER);
     c.set('authType', authType);
     await next();

@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { makeOpenApiApp, json, errors, auth } from '../openapi';
 import { config } from '../config';
-import { supabaseAuth } from '../middleware/auth';
+import { ownerAuth } from '../middleware/auth';
 import { actorOf } from '../iam/actor';
 import { resolveAccountId, scopedAccountIdFor } from '../shared/resolve-account';
 import { requestClientKey } from '../middleware/client-ip';
@@ -41,7 +41,7 @@ export function createCliDeviceRouter() {
     request: { body: { required: true, content: { 'application/json': { schema: z.object({ device_code: z.string().regex(/^[a-f0-9]{64}$/) }) } } } },
     responses: { 200: json(Result, 'Token or pending grant'), ...errors(400, 429) },
   }), async c => c.json(await pollCliGrant(c.req.valid('json').device_code), 200));
-  router.use('/decide', supabaseAuth);
+  router.use('/decide', ownerAuth);
   router.openapi(createRoute({
     method: 'post', path: '/decide', tags: ['cli'], summary: 'Approve or deny CLI login', ...auth,
     operationId: 'cli.device.decide',
