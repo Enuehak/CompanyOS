@@ -1,24 +1,24 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { cn, newSessionHref } from '@kortix/ui';
+import { cn } from '@kortix/ui';
 import { Button } from '@kortix/ui/button';
 import { SidebarGlyph } from '@kortix/ui/icons';
-import { ProjectSessionList } from '@kortix/ui/workspace';
 
 import { AgentWorkPanelContent } from '@/features/agent-panel/agent-work-panel';
+import { ConversationList } from './conversation-list';
 
 /**
  * Manus 스타일 3단 레이아웃 셸 (워커 7).
  *
- * 왼쪽: 대화 목록(기존 `ProjectSessionList` 재사용) + 새 대화 버튼.
+ * 왼쪽: 대화 목록(`ConversationList`, 검색 + 새 대화 버튼 포함).
  * 가운데: 기존 채팅 화면(`children`)을 그대로 둔다 — 메시지 전송·스트리밍·
  * 세션 생성 동작은 바꾸지 않고 배치만 바꾼다.
  * 오른쪽: 에이전트 작업 패널. 기본은 접힘 상태이며, 탭 구조(터미널 /
  * 브라우저 / 파일 변경)와 자리만 만든다. 본문은 워커 8의
- * `AgentWorkPanelContent`를 그대로 붙인다.
+ * `AgentWorkPanelContent`를 그대로 붙인다. 호출자가 `githubPanel`을 넘기면
+ * GitHub 탭이 하나 더 생긴다.
  *
  * - 모바일(767px 이하): 왼쪽은 드로어, 오른쪽은 바텀 시트
  *   (`responsive.css`). 열림 상태는 루트의 `data-mobile-drawer` /
@@ -29,7 +29,7 @@ import { AgentWorkPanelContent } from '@/features/agent-panel/agent-work-panel';
  *   패널이 보인다. 패널을 닫으면 가운데 채팅이 넓어진다.
  * - 패널 열림/닫힘과 활성 탭은 localStorage에 유지한다. 선택된 대화는
  *   URL이 상태다(목록의 각 행이 세션 경로로 가는 링크이고, 활성 행은
- *   `ProjectSessionList`가 URL에서 읽어 표시한다).
+ *   `ConversationList` 안의 `ProjectSessionList`가 URL에서 읽어 표시한다).
  * - 문구는 하드코딩 한국어다. 앱의 정식 i18n은 `translations/<locale>.json`
  *   카탈로그인데 `ko` 로케일이 없다(`src/i18n/catalog.mjs`의 locales는
  *   en/de/it/zh/ja/pt/fr/es/sr, 기본값 en). 한국어 기본 UI를 내려면
@@ -37,7 +37,7 @@ import { AgentWorkPanelContent } from '@/features/agent-panel/agent-work-panel';
  *   후속 작업으로 남긴다.
  */
 
-export type ManusWorkPanelTab = 'terminal' | 'browser' | 'files';
+export type ManusWorkPanelTab = 'terminal' | 'browser' | 'files' | 'github';
 
 const PANEL_OPEN_KEY = 'manus-work-panel-open';
 const PANEL_TAB_KEY = 'manus-work-panel-tab';
@@ -59,7 +59,8 @@ function readStoredPanelOpen(): boolean {
 function readStoredPanelTab(): ManusWorkPanelTab {
   try {
     const raw = window.localStorage.getItem(PANEL_TAB_KEY);
-    if (raw === 'terminal' || raw === 'browser' || raw === 'files') return raw;
+    if (raw === 'terminal' || raw === 'browser' || raw === 'files' || raw === 'github')
+      return raw;
   } catch {
     /* 저장소 읽기 실패는 기본값으로 처리 */
   }
@@ -70,12 +71,15 @@ interface ManusThreeColumnShellProps {
   projectId: string;
   /** 라우트 세션 id. 없으면 작업 패널 세 탭이 빈 상태를 보여준다. */
   sessionId?: string;
+  /** 작업 패널에 GitHub 탭으로 붙일 패널. 없으면 GitHub 탭이 생기지 않는다. */
+  githubPanel?: React.ReactNode;
   children: React.ReactNode;
 }
 
 export function ManusThreeColumnShell({
   projectId,
   sessionId,
+  githubPanel,
   children,
 }: ManusThreeColumnShellProps) {
   // 기본은 접힘 상태. 저장된 값은 마운트 후에 읽어 하이드레이션 불일치를 피한다.
@@ -136,6 +140,14 @@ export function ManusThreeColumnShell({
     if (panelOpen) togglePanel();
   };
 
+  // GitHub 탭은 githubPanel을 받은 경우에만 보인다. 패널이 없는데 저장된
+  // 활성 탭이 'github'이면 터미널로 되돌린다 — 없는 탭에 머물면 본문이
+  // 빈 탭을 받는다.
+  const visibleTabs: { id: ManusWorkPanelTab; label: string }[] = githubPanel
+    ? [...WORK_PANEL_TABS, { id: 'github', label: 'GitHub' }]
+    : WORK_PANEL_TABS;
+  const visibleTab = activeTab === 'github' && !githubPanel ? 'terminal' : activeTab;
+
   return (
     <div
       data-manus-shell
@@ -150,9 +162,6 @@ export function ManusThreeColumnShell({
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-3 pb-2">
           <h2 className="text-sm font-semibold">대화 목록</h2>
-          <Button type="button" variant="outline" size="sm" asChild>
-            <Link href={newSessionHref(projectId)}>새 대화</Link>
-          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -164,9 +173,7 @@ export function ManusThreeColumnShell({
             닫기
           </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-3">
-          <ProjectSessionList projectId={projectId} hideSpaces />
-        </div>
+        <ConversationList projectId={projectId} />
       </aside>
 
       {/* 가운데: 기존 채팅 화면 그대로 */}
@@ -216,16 +223,16 @@ export function ManusThreeColumnShell({
             </Button>
           </div>
           <div role="tablist" aria-label="작업 패널 탭" className="flex shrink-0 gap-1 px-3 pb-2">
-            {WORK_PANEL_TABS.map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
-                aria-selected={activeTab === tab.id}
+                aria-selected={visibleTab === tab.id}
                 onClick={() => selectTab(tab.id)}
                 className={cn(
                   'rounded-md px-2.5 py-1.5 text-sm',
-                  activeTab === tab.id
+                  visibleTab === tab.id
                     ? 'bg-accent font-medium'
                     : 'text-muted-foreground hover:bg-accent/60',
                 )}
@@ -235,11 +242,15 @@ export function ManusThreeColumnShell({
             ))}
           </div>
           <div className="border-border min-h-0 flex-1 overflow-y-auto border-t px-4 py-6">
-            <AgentWorkPanelContent
-              projectId={projectId}
-              sessionId={sessionId}
-              tab={activeTab}
-            />
+            {visibleTab === 'github' ? (
+              githubPanel
+            ) : (
+              <AgentWorkPanelContent
+                projectId={projectId}
+                sessionId={sessionId}
+                tab={visibleTab}
+              />
+            )}
           </div>
         </aside>
       ) : (

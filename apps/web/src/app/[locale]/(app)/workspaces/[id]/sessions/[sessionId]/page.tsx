@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 
 import { useTranslations } from '@/i18n/use-translations';
 
+import { GitHubPanel } from '@/features/github/github-panel';
 import { ManusThreeColumnShell } from '@/features/manus-shell/manus-three-column-shell';
 import { ArrowCounterClockwiseIcon as RotateCcw } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -100,7 +101,7 @@ import {
   shouldPaintFatalCard,
   shouldPaintTerminalCard,
 } from '@kortix/ui/terminal';
-import { useAccountState, useFreeGrantUnspent } from '@kortix/ui/internal/billing/index';
+import { useAccountState } from '@kortix/ui/internal/billing/index';
 import { ReconnectGitHubButton, useRepositoryDisconnect } from '@kortix/ui/workspace/repository-disconnected';
 import { useSandboxConnection } from '@/hooks/platform/use-sandbox-connection';
 import {
@@ -108,7 +109,6 @@ import {
   useRestartProjectSession,
 } from '@kortix/ui/internal/hooks/projects/use-restart-project-session';
 import {
-  billingDialogArgs,
   billingGateCopy,
   billingStateAllowsRun,
   resolveBillingState,
@@ -121,7 +121,6 @@ import {
   shouldShowSessionSwitchLoading,
   useSessionSwitchStore,
 } from '@kortix/ui/internal/stores/session-switch-store';
-import { useUpgradeDialogStore } from '@kortix/ui/internal/stores/upgrade-dialog-store';
 import { useWebNotificationStore } from '@kortix/ui/internal/stores/web-notification-store';
 import {
   clearSessionFresh,
@@ -175,6 +174,20 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 export default function ProjectSessionPage() {
   const { id: projectId, sessionId } = useParams<{ id: string; sessionId: string }>();
   const tSessionPage = useTranslations('sessionPage');
+  // GitHub 패널이 쓸 accountId: 이 프로젝트를 소유한 계정. 아래 뷰의
+  // 프로젝트 조회와 같은 쿼리 키라 캐시를 공유하고 추가 요청이 나가지 않는다.
+  // 로딩 중에는 아직 모르므로 패널을 넘기지 않는다 — 셸은 그때 GitHub 탭을
+  // 그리지 않는다.
+  const { data: projectRow } = useQuery({
+    queryKey: qk.project.summary(projectId ?? ''),
+    queryFn: () => {
+      if (!projectId) throw new Error('Missing project id');
+      return getProject(projectId);
+    },
+    enabled: !!projectId,
+    ...contract('config'),
+  });
+  const projectAccountId = projectRow?.account_id ?? undefined;
   if (!projectId || !sessionId) return null;
   return (
     <MissingSessionBoundary
@@ -197,7 +210,13 @@ export default function ProjectSessionPage() {
         />
       }
     >
-      <ManusThreeColumnShell projectId={projectId} sessionId={sessionId}>
+      <ManusThreeColumnShell
+        projectId={projectId}
+        sessionId={sessionId}
+        githubPanel={
+          projectAccountId ? <GitHubPanel accountId={projectAccountId} /> : undefined
+        }
+      >
         <ProjectSessionView projectId={projectId} sessionId={sessionId} />
       </ManusThreeColumnShell>
     </MissingSessionBoundary>
@@ -251,12 +270,6 @@ function ProjectSessionView({ projectId, sessionId }: { projectId: string; sessi
   const { data: accountState } = useAccountState({
     accountId: projectAccountId,
   });
-  // KRTX-4713: the person's free credits may sit unspent in their first
-  // workspace while THIS one holds none by design — then opening the session
-  // is not a paywall moment; the send gate owns the modal on an actual
-  // blocked turn.
-  const freeGrantUnspent = useFreeGrantUnspent(accountState);
-  const openUpgradeDialog = useUpgradeDialogStore((s) => s.openUpgradeDialog);
   const accountLoaded = !!accountState;
   // ONE resolver for "what is this account's billing situation" (see
   // packages/ui/src/internal/lib/billing/billing-gate-state.ts). This used to be `!can_run`, rendered as
@@ -582,30 +595,6 @@ function ProjectSessionView({ projectId, sessionId }: { projectId: string; sessi
       queryClient.invalidateQueries({ queryKey: qk.project.sessionsScope(projectId) });
     }
   }, [session.switched, sandbox, queryClient, projectId]);
-
-  // The moment we know the account is blocked, pop the ONE billing modal — with
-  // the state that produced the block, so the modal shows the same thing the
-  // gate card says (top-up vs subscribe), never the opposite.
-  const billingGatedRef = useRef(false);
-  useEffect(() => {
-    if (!billingBlocked || billingGatedRef.current) return;
-    // Free credits unspent elsewhere (or the claimed workspace's state has not
-    // loaded): hold the modal until an actual blocked turn asks for it.
-    if (freeGrantUnspent !== false) return;
-    billingGatedRef.current = true;
-    openUpgradeDialog({
-      ...billingDialogArgs(billingState, accountState, projectAccountId, tI18nComplete),
-      trigger: 'session_blocked',
-    });
-  }, [
-    billingBlocked,
-    billingState,
-    accountState,
-    freeGrantUnspent,
-    openUpgradeDialog,
-    projectAccountId,
-    tI18nComplete,
-  ]);
 
   // ── Crossfade: the overlay fades out as the real chat fades in ────────────
   // The overlay (a fully-interactive new-session shell, or the boot loader for a
@@ -1083,22 +1072,6 @@ function ProjectSessionView({ projectId, sessionId }: { projectId: string; sessi
                     'autoAppAppProjectsIdSessionsSessionIdPageJsxAttrMessage93bc2779',
                   )
                 : copy.message
-            }
-            action={
-              <Button
-                onClick={() =>
-                  openUpgradeDialog({
-                    ...billingDialogArgs(billingState, accountState, projectAccountId, tI18nComplete),
-                    trigger: 'session_gate_card',
-                  })
-                }
-              >
-                {isNoPlan
-                  ? tI18nHardcoded.raw(
-                      'autoAppAppProjectsIdSessionsSessionIdPageJsxTextSubscribe40f5b8e1',
-                    )
-                  : copy.ctaLabel}
-              </Button>
             }
           />
         );
