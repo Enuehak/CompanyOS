@@ -2,8 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 
-import { createClient } from '@/lib/supabase/client';
-
 export const PROFILE_QUERY_KEY = ['account', 'profile'] as const;
 
 export interface ProfileIdentity {
@@ -16,17 +14,15 @@ export interface ProfileIdentity {
  * The signed-in person's name, email and picture. The Profile pane edits them;
  * the Preferences sidebar header shows them. One query key, so an edit in the
  * pane refreshes the header too.
+ *
+ * There is no session in this fork: the single fixed owner has no stored
+ * name, email or avatar, so the identity always reads empty.
  */
 export function useProfileIdentity(enabled = true) {
   return useQuery({
     queryKey: PROFILE_QUERY_KEY,
     queryFn: async (): Promise<ProfileIdentity> => {
-      const { data } = await createClient().auth.getUser();
-      return {
-        name: data.user?.user_metadata?.name || data.user?.email?.split('@')[0] || '',
-        email: data.user?.email || '',
-        avatarUrl: data.user?.user_metadata?.avatar_url || '',
-      };
+      return { name: '', email: '', avatarUrl: '' };
     },
     staleTime: 10_000,
     enabled,

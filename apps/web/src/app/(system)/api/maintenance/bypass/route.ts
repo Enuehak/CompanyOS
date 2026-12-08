@@ -1,10 +1,10 @@
+import { isAccessTokenAuthorized } from '@/lib/access-token-gate';
 import {
   MAINTENANCE_BYPASS_COOKIE,
   MAINTENANCE_BYPASS_TTL_SECONDS,
   createBypassToken,
 } from '@/lib/maintenance-bypass';
-import { createClient } from '@/lib/supabase/server';
-import { getUserRolesWithToken } from '@kortix/sdk';
+import { FIXED_OWNER_ID } from '@/lib/owner';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -17,22 +17,14 @@ export const revalidate = 0;
 // ---------------------------------------------------------------------------
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  // No Supabase session in this fork: the ACCESS_TOKEN gate is the owner
+  // admin check (see `lib/access-token-gate.ts`). The token is minted for
+  // the single fixed owner.
+  if (!isAccessTokenAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const isAdmin = await checkAdminRole();
-  if (!isAdmin) {
-    return NextResponse.json({ error: 'Forbidden: admin access required' }, { status: 403 });
-  }
-
-  const token = await createBypassToken(user.id);
+  const token = await createBypassToken(FIXED_OWNER_ID);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(MAINTENANCE_BYPASS_COOKIE, token, {
     httpOnly: true,
@@ -59,28 +51,4 @@ export async function DELETE() {
     maxAge: 0,
   });
   return res;
-}
-
-/**
- * Check the caller's platform admin role via the backend `/user-roles`
- * endpoint, mirroring `PUT /api/maintenance` and the client `useAdminRole` hook.
- */
-async function checkAdminRole(): Promise<boolean> {
-  try {
-    const supabase = await createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session?.access_token) return false;
-
-    const backendUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || '';
-
-    const data = await getUserRolesWithToken<{ isAdmin?: boolean }>({
-      backendUrl,
-      accessToken: session.access_token,
-    });
-    return data.isAdmin === true;
-  } catch {
-    return false;
-  }
 }

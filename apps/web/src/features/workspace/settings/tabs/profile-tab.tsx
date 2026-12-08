@@ -70,6 +70,7 @@ import Loading from '@kortix/ui/loading';
 import { SettingsRow, SettingsRowGroup } from '@kortix/ui/settings-row';
 import { errorToast, successToast } from '@kortix/ui/toast';
 import { createClient } from '@/lib/supabase/client';
+import { FIXED_OWNER_ID } from '@/lib/owner';
 import { cn } from '@kortix/ui';
 import { SettingsTabHeader } from '@kortix/ui/customize/settings/settings-tab-header';
 import { isOfflineUploadError } from './avatar-upload-error';
@@ -291,9 +292,8 @@ export function ProfileTab() {
 
   const uploadAvatarMutation = useMutation({
     mutationFn: async (file: File) => {
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData.user?.id;
-      if (!userId) throw new Error(t('toasts.userNotFound'));
+      // No session in this fork: the avatar lives under the fixed owner id.
+      const userId = FIXED_OWNER_ID;
       await removeProfileAvatar(supabase, userId);
       const fileExt = (file.name.split('.').pop() || 'png').toLowerCase();
       const filePath = `${userId}/${Date.now()}.${fileExt}`;
@@ -330,10 +330,8 @@ export function ProfileTab() {
 
   const removeAvatarMutation = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.auth.getUser();
-      if (error) throw error;
-      if (!data.user) throw new Error(t('toasts.userNotFound'));
-      await removeProfileAvatar(supabase, data.user.id);
+      // No session in this fork: the avatar lives under the fixed owner id.
+      await removeProfileAvatar(supabase, FIXED_OWNER_ID);
     },
     onSuccess: () => {
       successToast(tI18nComplete('text2fd3b5709d0d'));

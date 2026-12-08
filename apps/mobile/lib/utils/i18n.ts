@@ -8,7 +8,6 @@ import {
   type SupportedLocale,
 } from './locale-config';
 import { loadLocaleBundle, resolveUiLocale } from './boot-locale';
-import { supabase } from '@/api/supabase';
 import { log } from '@/lib/logger';
 
 const LANGUAGE_KEY = '@kortix_language';
@@ -73,9 +72,11 @@ export const applyProfileLocale = async (
 };
 
 /**
- * Change language and persist to AsyncStorage and user profile
- * Updates user_metadata.locale if user is authenticated (matching web behavior).
- * The UI only changes after that profile update succeeds.
+ * Change language and persist to AsyncStorage.
+ *
+ * No profile write: auth is removed in this fork, so there is no user
+ * profile to store the locale in. The language is device-local only.
+ * The UI only changes after the local save below.
  */
 export const changeLanguage = async (languageCode: string) => {
   try {
@@ -92,31 +93,7 @@ export const changeLanguage = async (languageCode: string) => {
       return;
     }
 
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        log.warn('⚠️ Cannot change language without an authenticated user profile');
-        return;
-      }
-
-      const { error } = await supabase.auth.updateUser({
-        data: { locale: languageCode },
-      });
-
-      if (error) {
-        log.warn('⚠️ Could not update user profile locale:', error);
-        return;
-      }
-
-      log.log('✅ Language updated in user profile:', languageCode);
-    } catch (error) {
-      log.debug('Could not update user profile locale:', error);
-      return;
-    }
-
-    // Update i18n only after the profile preference has been saved.
+    // Update i18n and persist locally.
     ensureLocaleBundle(languageCode as SupportedLocale);
     await i18n.changeLanguage(languageCode);
     await AsyncStorage.setItem(LANGUAGE_KEY, languageCode);
