@@ -111,11 +111,11 @@ symlink to it. Add a skill in `.agents/skills/`, then add the symlink. Third-par
 from `npx skills add` and are pinned in `skills-lock.json`. The PR procedure is the
 **contributing** skill; the PR title and body are the **create-pr** skill. Browser work is the **agent-browser** skill.
 
-The repository has no `docs/` tree. Put a runbook or spec in the skill that owns the
+This fork keeps a `docs/` tree (deployment and environment docs live there).
+Put a runbook or spec in `docs/` or in the skill that owns the
 surface (`.agents/skills/<name>/references/`). Put an incident rule in the learnings
 ledger. Link design detail and RCAs from the PR body to PR comments or evidence. Never cite a repo path that does
-not exist. The pre-commit hook and `tests/unit/no-docs-tree.test.ts` reject a new
-`docs/` file and any citation of one.
+not exist.
 
 ## Plan before non-trivial changes
 
