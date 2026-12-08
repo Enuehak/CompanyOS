@@ -9,6 +9,15 @@
 > 개인용 포크의 지시로 예외를 두어 작성했다. 상류에 합칠 때는 이 파일을
 > 옮기거나 삭제해야 한다.
 
+## 확인 상태 (2026-12-08, 커밋 `3d2e6b68` 기준)
+
+아래 표의 모든 이름은 `apps/api/src/config.ts`에서 `grep`으로 확인했다
+(각 이름 2회 이상 등장, `LLM_GATEWAY_DEFAULT_MODEL` 기본값
+`google/gemini-2.5-flash` 포함). 단, `KORTIX_PUBLIC_BACKEND_URL`은
+**미확인**이다 — `apps/api/src/config.ts`에 없고 웹 측 변수이다
+(`infra/openshift/web.yaml` 56행 주석, `apps/web/src/lib/env-config.test.ts`에서
+참조 확인). API 목록에는 포함하지 않는다.
+
 ## 개인용 포크 핵심
 
 | 이름 | 필수 | 설명 |

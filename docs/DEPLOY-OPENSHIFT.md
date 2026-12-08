@@ -125,7 +125,22 @@ curl -s -H "Authorization: Bearer <공유 토큰>" \
 | API 401 | `ACCESS_TOKEN`이 Secret과 요청 헤더에서 일치하는지 확인 |
 | 웹이 API에 닿지 않음 | `KORTIX_PUBLIC_BACKEND_URL`이 API Route 주소를 가리키는지 확인 (`infra/openshift/web.yaml` 주석 참조) |
 
-## 검증 상태 (미확인)
+## 검증 상태
+
+확인됨 (2026-12-08, `ls`·`grep`으로 확인):
+
+- 매니페스트 3종 모두 존재: `infra/openshift/api.yaml`, `web.yaml`,
+  `llm-gateway.yaml` (+ `infra/openshift/README.md` 존재).
+- `secretKeyRef` 주석 확인: `api.yaml` 60행, `llm-gateway.yaml` 58행에
+  주석 처리된 `secretKeyRef` 있음 (`kortix-api-secrets`,
+  `kortix-gateway-secrets` 이름 확인).
+- 루트리스 Dockerfile 3개 존재: `apps/api/Dockerfile`,
+  `apps/web/Dockerfile`, `apps/llm-gateway/Dockerfile`.
+- `KORTIX_PUBLIC_BACKEND_URL`은 `apps/api/src/config.ts`에 없음 (미확인 —
+  웹 측 변수, `infra/openshift/web.yaml` 56행 주석 참조). API Secret
+  목록([ENV.md](ENV.md))에는 포함하지 않는다.
+
+미확인 (여전히 미실행):
 
 - `kubectl apply --dry-run=client -f infra/openshift/` 미실행 (클러스터 접근 없음).
 - `docker build` 미실행 (VM 램 부족). 램 확보 후 `infra/openshift/README.md`의

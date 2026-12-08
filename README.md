@@ -11,22 +11,53 @@
 | 로그인 없음 | Supabase 로그인 제거. 모든 요청은 고정 단일 사용자 `owner`로 동작 | `apps/api/src/shared/owner.ts` |
 | 공개 주소 보호 | `ACCESS_TOKEN` 환경변수 1개로 게이트. 미설정 시 로컬 전용 모드(모두 통과), 설정 시 `Authorization: Bearer <토큰>` 또는 `access_token` 쿠키 필요 | `apps/api/src/middleware/access-token.ts` |
 | LLM 기본값 | 환경변수로 받은 무료 키 사용, 기본 모델 Gemini (`LLM_GATEWAY_DEFAULT_MODEL` 기본값 `google/gemini-2.5-flash`) | `apps/api/src/config.ts`, `apps/api/src/llm-gateway/credentials/gateway-keys.ts` |
-| 결제·회사·팀 제거 | 내부 과금 게이트 비활성화 (`KORTIX_BILLING_INTERNAL_ENABLED=false`), 회사·팀·결제 관련 코드 제거 대상 (아래 목록, 확정 전) | `apps/api/src/config.ts` |
+| 결제·회사·팀 제거 | 내부 과금 게이트 비활성화 (`KORTIX_BILLING_INTERNAL_ENABLED=false`), 회사·팀·결제 관련 코드 제거 대상 (아래 목록 — 백엔드 인증·Supabase 확정, 결제·팀 진행 중) | `apps/api/src/config.ts` |
 | Manus 스타일 UI | 3단 레이아웃(사이드바 · 채팅 · 에이전트 작업 패널) | `apps/web/src/features/manus-shell/manus-three-column-shell.tsx` |
 | OpenShift 루트리스 | 임의 UID로 실행, 포트 8080, `runAsNonRoot: true` | `infra/openshift/` |
 
-## 삭제한 파일 목록 — 확정 전
+## 삭제한 파일 목록
 
-워커 2·3·4·11의 보고가 아직 없어 삭제가 확정된 파일은 없습니다.
-아래는 조사 초안이며, **확정 전**입니다. 실제 삭제는 각 담당 워커의 보고 후 반영합니다.
+### 확정 — 백엔드 인증 제거 (워커 2, 커밋 `3d2e6b68`, 삭제 25개 파일)
 
-| 후보 | 이유 | 담당(예정) |
+`git show --name-status --diff-filter=D 3d2e6b68`으로 확인. 삭제 모듈 전용 테스트 11개 포함.
+
+| 삭제 파일 | 비고 |
+| --- | --- |
+| `apps/api/src/auth/headless.ts` | 617줄 |
+| `apps/api/src/auth/gotrue.ts` | 155줄 |
+| `apps/api/src/auth/email-cooldown.ts` | 57줄 |
+| `apps/api/src/auth/send-email-hook/` 7개 (`app.ts`, `index.ts`, `payload.ts`, `payload.test.ts`, `routes.ts`, `templates.ts`, `templates.test.ts`) | 훅 전체 |
+| `apps/api/src/shared/jwt-verify.ts`, `jwt-liveness.ts`, `jwt-verify-outcome.ts` | JWT 검증 |
+| `apps/api/src/__tests__/` 삭제 모듈 전용 테스트 11개 (`unit-auth-headless`, `unit-auth-email-cooldown`, `unit-auth-logout-revocation`, `unit-auth-mfa`, `unit-auth-user-metadata`, `unit-gotrue-decoding`, `unit-jwt-alg-fallback`, `unit-jwt-es256-liveness`, `unit-jwt-hs256-local`, `integration-jwt-session-liveness`, `integration-refresh-replay`) |  |
+
+대체: 고정 단일 사용자 `owner` (`apps/api/src/shared/owner.ts`), `ACCESS_TOKEN` 게이트 (`apps/api/src/middleware/access-token.ts`).
+
+### 확정 — Supabase 정리 (워커 4, 커밋 `1d771391`)
+
+| 삭제 | 비고 |
+| --- | --- |
+| `supabase/config.toml`의 `[auth]` 계열 9개 섹션 (69줄 삭제) | 현재 `config.toml`에 `[auth` 섹션 0개로 확인 |
+| `supabase/templates/` 5개 (`confirmation.html`, `email_change.html`, `invite.html`, `magic_link.html`, `recovery.html`) + `templates_test.go` | 디렉터리는 비어 있음 |
+| `self-host/assets/supabase/docker-compose.yml`의 auth 서비스 (153줄 삭제) | compose 나머지 서비스는 유지 |
+| `packages/db/src/schema/kortix.ts`에 owner RLS 12줄 추가 | 삭제가 아니라 추가 |
+
+주의: `supabase/` 스택 전체가 삭제된 것은 아니다. auth만 제거했고 rest·realtime·storage·meta·studio·db·Kong·MinIO는 아직 남아 있다.
+
+### 진행 중 — 프론트 인증 제거 (워커 3), 결제·팀 제거 (워커 11)
+
+아직 커밋되지 않아 확정할 수 없다. 2026-12-08 19:05 기준 작업 트리에 미커밋 삭제 239건이 있다.
+
+| 후보 | 상태 | 근거 |
 | --- | --- | --- |
-| `supabase/` 스택 (auth/Gotrue, rest, realtime, storage, meta, studio, db, Kong, MinIO) | 로그인 제거로 Supabase 인증 불필요 | 워커 4 |
-| `apps/api/src/billing/` (과금 게이트·지갑·장부 서비스) | 개인용이라 과금 없음 | 워커 3 |
-| `apps/web/src/app/[locale]/(app)/settings/` 내 결제·플랜 탭, `redeem/page.tsx` | 결제 UI 제거 | 워커 2 |
-| `apps/web/src/app/[locale]/(auth)/` 로그인·회원가입 페이지 | 로그인 없음 | 워커 2 |
-| 회사·팀 관련 API 라우트 및 웹 페이지 | 단일 사용자라 회사·팀 개념 없음 | 워커 11 |
+| `apps/web/src/app/[locale]/(auth)/` 로그인·회원가입 페이지 | 진행 중 (미커밋 삭제 36건) | `git status` |
+| `apps/web/src/features/billing/` 결제 UI | 진행 중 (미커밋 삭제 83건) | `git status` |
+| `apps/web/src/lib/auth/` 인증 라이브러리 | 진행 중 (미커밋 삭제 38건) | `git status` |
+| `apps/web/src/features/workspace/settings/tabs/` 결제·플랜 탭 (`credits-tab.tsx`, `plan-tab.tsx` 등) | 진행 중 (미커밋 삭제 4건) | `git status` — 경로 주의: `(app)/settings/` 라우트 파일 자체는 아직 남아 있다 |
+| `apps/web/src/app/[locale]/(app)/checkout/page.tsx`, `redeem/page.tsx`, `invites/[inviteId]/page.tsx` | 진행 중 (미커밋 삭제) | `git status` |
+| `apps/api/src/billing/` (과금 게이트·지갑·장부 서비스) | 진행 중 (미커밋) | 디렉터리·파일이 아직 존재, 서비스 파일만 수정됨 |
+| 회사·팀 관련 API 라우트 및 웹 페이지 | 진행 중 | 워커 11 보고 대기 |
+
+워커 3·11의 커밋이 끝나면 이 표를 "확정"으로 옮긴다.
 
 ## 환경변수 (이름만 — 값 절대 기재 금지)
 
