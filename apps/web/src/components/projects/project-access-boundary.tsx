@@ -16,7 +16,6 @@ import { DetailPanel, DetailRow } from '@kortix/ui/internal/auth/auth-consent';
 import { ErrorStrip, Rise, StepHeader } from '@kortix/ui/internal/auth/auth-primitives';
 import { useAuth } from '@/features/providers/auth-provider';
 import { useAdminRole } from '@kortix/ui/internal/hooks/admin/use-admin-role';
-import { useSignedOutRedirect } from '@/lib/auth/use-signed-out-redirect';
 import { PROJECT_LANDING_PATH } from '@kortix/ui/internal/lib/onboarding/landing-destination';
 import { forgetLastProjectId } from '@kortix/ui/internal/lib/onboarding/last-project-cookie';
 import { useAppHome } from '@kortix/ui/internal/lib/onboarding/use-app-home';
@@ -26,7 +25,22 @@ import { formatWorkspaceDate } from '@kortix/ui/workspace/project-selector/proje
 import { errorStatus, prefetchSessionOpen, prefetchWorkspaceShell, useAdminImpersonate, useRestoreWorkspace, useWorkspaceAccess, type WorkspaceAccess } from '@kortix/sdk/react';
 import { prefetchSessionRouteReads } from '@kortix/ui/session/status/session-route-prefetch';
 import { useHomeTypingBuffer } from '@/components/projects/use-home-typing-buffer';
-import { SIGNUP_TRIAL_CANCELED_PARAM, SIGNUP_TRIAL_PARAM, workspaceSeedPending } from '@/features/billing/signup-trial';
+/**
+ * Legacy return markers (`?signup_trial=` / `?signup_trial_canceled=`).
+ * No checkout writes them any more (billing removed); the settling check
+ * below keeps honoring them so a stale bookmark still holds the pending
+ * frame instead of flashing "not found".
+ */
+const SIGNUP_TRIAL_PARAM = 'signup_trial';
+const SIGNUP_TRIAL_CANCELED_PARAM = 'signup_trial_canceled';
+
+/** The workspace's git seed is still pending. */
+function workspaceSeedPending(metadata: Record<string, unknown> | null | undefined): boolean {
+  const git = metadata?.git;
+  if (!git || typeof git !== 'object' || !('seed' in git)) return false;
+  const seed = (git as Record<string, unknown>).seed;
+  return Boolean(seed && typeof seed === 'object' && 'reason' in seed && (seed as Record<string, unknown>).reason === 'pending');
+}
 
 /** Matches the server's own ceiling (apps/api projects access-requests route). */
 const MESSAGE_MAX_LENGTH = 2_000;
@@ -167,13 +181,12 @@ export function resolveGateState(
 }
 
 /**
- * Back from the signup trial's Checkout (KRTX-5522), the workspace may still
- * be provisioning (404 before its row, `workspaceSeedPending` before its
- * manifest) or not stamped onboarded yet: the Checkout opened before it was
- * ready. Each holds the pending frame, so the person sees neither "not found",
- * a workspace with no config, nor the setup wizard, until
- * `SignupTrialReturnWatcher` settles the workspace and refetches this read,
- * or drops the URL marker.
+ * Back from a workspace create, the workspace may still be provisioning
+ * (404 before its row, `workspaceSeedPending` before its manifest) or not
+ * stamped onboarded yet. Each holds the pending frame, so the person sees
+ * neither "not found", a workspace with no config, nor the setup wizard,
+ * until the return settles the workspace and refetches this read, or drops
+ * the URL marker.
  */
 export function signupTrialSettling(input: {
   trialReturn: boolean;
@@ -231,7 +244,6 @@ interface ProjectAccessBoundaryProps {
 
 export function ProjectAccessBoundary(props: ProjectAccessBoundaryProps) {
   const { user } = useAuth();
-  useSignedOutRedirect();
   // Above the keyed child, so the buffer survives the remount when the user
   // id resolves: keys typed before the home composer exists land in it.
   useHomeTypingBuffer(user?.id ?? null);

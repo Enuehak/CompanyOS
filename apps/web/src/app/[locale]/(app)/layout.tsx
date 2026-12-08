@@ -2,10 +2,7 @@ import { Suspense } from 'react';
 
 import { DesktopQuickEntry } from '@/components/desktop/desktop-quick-entry';
 import { AccountHubRouter } from '@/features/accounts/hub/account-hub-router';
-import { BillingReturnWatcher } from '@/features/billing/billing-return';
-import { SignupTrialReturnWatcher } from '@/features/billing/signup-trial-return';
 import { ExtensionPanelIdentity } from '@/features/chrome/extension-panel-identity';
-import { MfaGate } from '@/features/auth/mfa-step-up';
 import { NotificationHost } from '@/features/notifications/notification-host';
 import { ProjectSwitchWatcher } from '@/features/workspace/project-switch-watcher';
 
@@ -34,10 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {/* useSearchParams needs a Suspense boundary to avoid opting every route
           under (app) into client-side rendering at build time. */}
       <Suspense fallback={null}>
-        <BillingReturnWatcher />
-        <SignupTrialReturnWatcher />
-      </Suspense>
-      <ProjectSwitchWatcher />
+        <ProjectSwitchWatcher />
       {/* Web Push for this browser, new-notification toasts, and
           `?notification=<id>` read marks. Signed-in only (KRTX-1742). Mounted
           here, not in the root layout, so marketing and other public pages
@@ -55,10 +49,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}>
         <AccountHubRouter />
       </Suspense>
-      {/* The app is gated on the TOTP step-up: an aal1 session with a verified
-          second factor gets the code prompt instead of these routes until the
-          session is aal2 (KRTX-1386). */}
-      <MfaGate>{children}</MfaGate>
+      {children}
     </>
   );
 }

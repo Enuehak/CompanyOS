@@ -78,7 +78,7 @@ export type ProjectAdminSettingsKey = Exclude<ProjectSettingsSectionKey, 'review
 /** The sections whose pane is a host pane of the workspace's account (`apps/web`). */
 export type WorkspaceAccountSectionKey = Extract<
   WorkspaceSettingsSection,
-  'branding' | 'api-keys' | 'members' | 'groups' | 'roles' | 'identity' | 'audit' | 'help' | 'plan' | 'usage'
+  'branding' | 'api-keys' | 'members' | 'groups' | 'roles' | 'identity' | 'audit' | 'help'
 >;
 
 export type WorkspaceSettingsGroupId = WorkspaceSettingsGroup;
@@ -103,8 +103,6 @@ export const ACCOUNT_TAB_FOR_SECTION: Partial<Record<ProjectAdminSectionKey, Acc
   identity: 'identity',
   audit: 'audit',
   help: 'help',
-  plan: 'billing',
-  usage: 'transactions',
 };
 
 /**
@@ -124,8 +122,6 @@ export const SECTION_FOR_ACCOUNT_TAB: Record<AccountSection, ProjectAdminSection
   identity: 'identity',
   audit: 'audit',
   help: 'help',
-  billing: 'plan',
-  transactions: 'usage',
 };
 
 const ACCOUNT_SECTION_KEYS: readonly WorkspaceAccountSectionKey[] = [
@@ -137,8 +133,6 @@ const ACCOUNT_SECTION_KEYS: readonly WorkspaceAccountSectionKey[] = [
   'identity',
   'audit',
   'help',
-  'plan',
-  'usage',
 ];
 
 export function isWorkspaceAccountSection(key: ProjectAdminSectionKey): key is WorkspaceAccountSectionKey {

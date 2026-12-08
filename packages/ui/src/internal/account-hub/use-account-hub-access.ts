@@ -153,12 +153,6 @@ export function useAccountHubAccess(accountId: string | undefined): AccountHubAc
     // member saw a Roles item that could only ever fail to load.
     roles: canReadRoles === true,
     identity: canWriteAccount === true,
-    // Every Billing control (subscribe, top up, the Stripe portal) asserts
-    // `billing.write` (billing/http-require-billing-write.ts).
-    billing: canWriteBilling === true && billingActive,
-    // Read-only: session costs and the credit ledger, `billing.read`
-    // (router/routes/usage.ts `resolveAccountWideUsageAccountId`).
-    transactions: canReadBilling === true,
     git: canWriteAccount === true,
     // The account's service accounts and OAuth apps. Their lists assert
     // `token.read`, which every member holds, but every control in the pane

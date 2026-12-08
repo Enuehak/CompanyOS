@@ -14,8 +14,6 @@ import type { UiTranslator } from '../../i18n';
 import { hubTarget, type HubTarget } from '../stores/account-panel-store';
 import type { Icon } from '@phosphor-icons/react';
 import {
-  CoinsIcon,
-  CreditCardIcon,
   FingerprintIcon,
   FolderOpenIcon,
   GearSixIcon,
@@ -35,8 +33,6 @@ export const VALID_TABS = [
   'tokens',
   'settings',
   'branding',
-  'billing',
-  'transactions',
   'groups',
   'access-projects',
   'roles',
@@ -105,24 +101,12 @@ export const NAV_GROUPS: readonly AccountNavGroup[] = [
       { id: 'help', label: 'Help', icon: QuestionIcon },
     ],
   },
-  {
-    label: 'Billing',
-    items: [
-      { id: 'billing', label: 'Plan', icon: CreditCardIcon },
-      { id: 'transactions', label: 'Usage', icon: CoinsIcon },
-    ],
-  },
 ];
 
 // Header block for sections whose content doesn't carry its own title.
 export const PANE_META: Partial<Record<AccountSection, { title: string; description: string }>> = {
   git: { title: 'Git', description: '' },
   members: { title: 'Members', description: 'People with access to this workspace.' },
-  billing: { title: 'Plan', description: 'Plan, wallet, and spend for this workspace.' },
-  transactions: {
-    title: 'Usage',
-    description: 'Kortix charges and credit ledger for this workspace.',
-  },
   tokens: {
     title: 'API keys',
     // Machine identities only. A person's own API keys moved to their own
@@ -171,13 +155,12 @@ export function localizedAccountPaneMeta(tI18nComplete: UiTranslator) {
  */
 export type AccountPaneWidth = 'default' | 'wide' | 'list' | 'full' | 'fluid';
 
-const WIDE_SECTIONS: readonly AccountSection[] = ['identity', 'help', 'billing'];
+const WIDE_SECTIONS: readonly AccountSection[] = ['identity', 'help'];
 
 const LIST_SECTIONS: readonly AccountSection[] = [
   'groups',
   'roles',
   'audit',
-  'transactions',
 ];
 
 const PANE_WIDTH: Partial<Record<AccountSection, AccountPaneWidth>> = {
@@ -193,12 +176,13 @@ export function paneWidth(section: AccountSection): AccountPaneWidth {
 }
 
 /**
- * `?tab=` → section, or `null` for anything that is not one. Legacy callers
- * pass `tab=overview` — the limits/wallet/spend panels now live at the top of
- * the Billing tab, so fold it. `usage` aliases the existing transactions pane.
+ * `?tab=` → section, or `null` for anything that is not one. The legacy
+ * `tab=overview` / `tab=usage` ids named the removed Billing / Usage panes,
+ * so they resolve to `null` now (the caller falls back to the first visible
+ * section).
  */
 export function parseAccountSection(raw: string | null | undefined): AccountSection | null {
-  const value = raw === 'overview' ? 'billing' : raw === 'usage' ? 'transactions' : raw;
+  const value = raw === 'overview' || raw === 'usage' ? null : raw;
   return value && (VALID_TABS as readonly string[]).includes(value)
     ? (value as AccountSection)
     : null;

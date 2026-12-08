@@ -63,25 +63,6 @@ export type SettingsTab =
   // "the personal tokens should be in the personal settings and visible there.
   // the automation tokens should be in the actual account settings."
   | 'tokens'
-  // The account's plan — subscription, credits, billing portal. The SAME
-  // `BillingTab` `/accounts/[id]?tab=billing` renders, mounted a second time
-  // here (Jay, 2026-09-02: "a section for the plan that shows the
-  // subscription and the current plan"). The id is `plan`, not `billing`:
-  // `billing` is spent on an `ACCOUNT_GRADUATED` redirect to the account page
-  // and a live tab under it would shadow every bookmark pointing there.
-  | 'plan'
-  // What the account has left to spend, and what it spent (Jay, 2026-09-03:
-  // "it's difficult to get to know how many credits we still have pending").
-  // Read-only — every mutation stays on `plan`, which this pane's one action
-  // navigates to.
-  //
-  // The id is `credits`, not `usage`, for the same reason `plan` is not
-  // `billing`: `usage` is an ACCOUNT_GRADUATED key below, pointing at
-  // `/accounts/<id>?tab=transactions`, and `legacySectionRedirect` resolves
-  // that map BEFORE live tabs — a tab under `usage` would shadow every
-  // bookmark to the account page's usage surface. The word still reaches this
-  // pane through the command palette's keyword bag.
-  | 'credits'
   // The first PROJECT-scoped tab in an otherwise person-scoped overlay, and a
   // deliberate partial reversal of the graduation described below (Jay,
   // 2026-09-01). Everything else that configures a project genuinely belongs
@@ -155,10 +136,10 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   'personal-keys',
   'mcp',
   'computer',
-  // `tokens`, `connected`, `credits` and `plan` are still in the type but NOT
-  // here: a workspace's keys, GitHub connections, wallet and plan live in
-  // Workspace settings, and each id resolves there through
-  // `ACCOUNT_GRADUATED`.
+  // `tokens` and `connected` are still in the type but NOT here: a
+  // workspace's keys and GitHub connections live in Workspace settings, and
+  // each id resolves there through `ACCOUNT_GRADUATED`. (`credits` and `plan`
+  // are gone entirely with the billing tabs.)
   // `workspace`, `sandbox` and `feature-flags` are still in the
   // type — `settings-panel.tsx` keeps their panes mountable — but NOT here:
   // the overlay's Workspace group was removed on 2026-09-03 (Marko), so no
@@ -264,15 +245,13 @@ export const GRADUATED: Record<string, (projectId: string) => string> = {
  * account id, then passes it as `legacySectionRedirect`'s third argument. See
  * `use-account-section-redirect.ts` for the one hook every call site uses.
  *
- * Two ids are not 1:1 renames — the account page's own vocabulary differs:
+ * One id is not a 1:1 rename — the account page's own vocabulary differs:
  * the overlay's `organization` (org name + sign-in rules) is that page's
- * `settings` tab, and its `usage` is `transactions`. The legacy
- * `transactions` id is listed too: it used to live in `RENAMED_TABS` (folded
- * INTO the overlay), and now that the overlay has no such tab it must resolve
- * back to the account page instead of falling through to the bare `/settings`
- * overlay.
+ * `settings` tab. The billing ids (`billing`, `usage`, `transactions`,
+ * `credits`, `plan`) are gone with the billing tabs: a stale link to one
+ * resolves to `null` instead of the account page.
  *
- * `members` is a third non-1:1 entry, and the only one that is not
+ * `members` is a second non-1:1 entry, and the only one that is not
  * project-agnostic: it targets the account page's `access-projects` tab
  * *scoped back down to the project it was a bookmark for* — see the
  * `rawSection === 'members'` special case in `legacySectionRedirect` below,
@@ -281,13 +260,6 @@ export const GRADUATED: Record<string, (projectId: string) => string> = {
  */
 export const ACCOUNT_GRADUATED: Record<string, string> = {
   organization: 'settings',
-  billing: 'billing',
-  usage: 'transactions',
-  transactions: 'transactions',
-  // The overlay's Account group (Credits, Plan) left on 2026-09-03: the
-  // account page already owns both.
-  credits: 'transactions',
-  plan: 'billing',
   groups: 'groups',
   roles: 'roles',
   identity: 'identity',
@@ -399,7 +371,6 @@ export function legacySectionRedirect(
       projectId ? `/workspaces/${projectId}` : '/workspaces',
       hubTarget(accountId, {
         tab: ACCOUNT_GRADUATED[rawSection],
-        transactions: rawSection === 'credits' ? 'credit-ledger' : undefined,
         project: rawSection === 'members' ? projectId : undefined,
       }),
     );

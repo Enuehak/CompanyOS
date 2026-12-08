@@ -117,6 +117,24 @@ export const RETIRED_ROUTES: ReadonlyArray<readonly [method: string, path: strin
   // CLIs in older sandbox images still list `kortix calendar`, and published
   // SDKs keep the deprecated calendar calls: both get this 410.
   ...['workspaces', 'projects'].flatMap((base) => CALENDAR_ROUTES.map(([method, path]) => [method, `/v1/${base}/:workspaceId${path}`] as const)),
+  // Team management + Enterprise identity (removed 2026-12-08, personal
+  // single-user fork): account members, invites and leave; SAML SSO provider
+  // + group mappings; SCIM provisioning tokens; the Enterprise demo toggle.
+  // The account itself (create/read) and SCIM user deprovisioning stay.
+  ['ALL', '/v1/accounts/:workspaceId/members'],
+  ['ALL', '/v1/accounts/:workspaceId/members/:userId'],
+  ['ALL', '/v1/accounts/:workspaceId/invites'],
+  ['ALL', '/v1/accounts/:workspaceId/invites/:inviteId'],
+  ['ALL', '/v1/accounts/:workspaceId/invites/:inviteId/resend'],
+  ['ALL', '/v1/accounts/:workspaceId/leave'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/sso/provider'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/sso/provider/from-metadata'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/sso/provider/verify-domain'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/sso/mappings'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/sso/mappings/:mappingId'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/scim/tokens'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/scim/tokens/:tokenId'],
+  ['ALL', '/v1/accounts/:workspaceId/iam/enterprise-demo'],
 ];
 
 function gone(c: Context) {

@@ -31,7 +31,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import { EnterpriseUpsell } from '@/components/iam/enterprise-upsell';
 import { Badge } from '@kortix/ui/badge';
 import { Button } from '@kortix/ui/button';
 import { Checkbox } from '@kortix/ui/checkbox';
@@ -1640,12 +1639,11 @@ function WizardCore({ accountId, flow }: { accountId: string; flow: Flow }) {
   if (accountStateQuery.isLoading) {
     return <Skeleton className="mx-auto h-96 w-full max-w-3xl rounded-md" />;
   }
+  // Entitlements always allow on this fork, so this is unreachable in
+  // practice; it stays as a guard so an unentitled account renders nothing
+  // rather than a setup it cannot complete.
   if (!entitled) {
-    return (
-      <div className="mx-auto w-full max-w-xl">
-        <EnterpriseUpsell feature="identity" accountId={accountId} />
-      </div>
-    );
+    return null;
   }
 
   if (!guide) {

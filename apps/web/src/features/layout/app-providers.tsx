@@ -2,9 +2,7 @@
 
 import { SidebarInset, SidebarProvider } from '@kortix/ui/sidebar';
 import { SIDEBAR_MAX_WIDTH_PX } from '@kortix/ui/sidebar-width';
-import { GlobalUpgradeModal } from '@/features/billing/global-upgrade-modal';
 import { ConnectorConnectionGateDialog } from '@/features/connectors/connector-connection-gate-dialog';
-import { isBillingEnabled } from '@/lib/config';
 import { sweepRetiredDeviceCaches } from '@/lib/device-caches';
 import { pruneAllRegisteredCaches } from '@kortix/ui/internal/lib/storage/managed-storage';
 import { useOnboardingModeStore } from '@kortix/ui/internal/stores/onboarding-mode-store';
@@ -123,7 +121,6 @@ export function AppProviders({
   const content = (
     <SubscriptionStoreSync>
       {children}
-      {isBillingEnabled() && <GlobalUpgradeModal />}
       <ConnectorConnectionGateDialog />
     </SubscriptionStoreSync>
   );

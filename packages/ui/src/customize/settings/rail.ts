@@ -1,9 +1,7 @@
 import {
   type Icon,
   ChatCircleIcon as ChatCircle,
-  CoinsIcon as Coins,
   ShippingContainerIcon as Container,
-  CreditCardIcon as CreditCard,
   FlaskIcon as Flask,
   KeyIcon as Key,
   LaptopIcon as Laptop,
@@ -141,8 +139,9 @@ const STATIC_GROUPS: readonly RailGroupDefinition[] = [
   // No Account group either (Marko, 2026-09-03): Credits and Plan describe
   // the ORGANISATION's wallet and subscription, and every account setting
   // lives on the account page, `/accounts/[id]`. Grouping them under a
-  // person's own settings claimed they were theirs. `/settings/credits` and
-  // `/settings/plan` redirect there through `ACCOUNT_GRADUATED`.
+  // person's own settings claimed they were theirs. The billing tabs are
+  // gone entirely now, so `/settings/credits` and `/settings/plan` resolve
+  // to nothing instead of redirecting.
 ];
 
 /**
@@ -186,18 +185,6 @@ export const RETIRED_RAIL_ITEMS: readonly RailItem[] = [
     tab: 'connected',
     label: 'Connected accounts',
     icon: Link,
-  },
-  {
-    tab: 'credits',
-    label: 'Credits',
-    description: 'What this workspace has left to spend, and what it spent this period.',
-    icon: Coins,
-  },
-  {
-    tab: 'plan',
-    label: 'Plan',
-    description: 'Your plan, credits, and billing for this workspace.',
-    icon: CreditCard,
   },
 ];
 

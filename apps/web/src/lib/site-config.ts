@@ -89,7 +89,6 @@ export const siteConfig = {
     links: [
       { id: 1, name: 'Product', menu: productMenu },
       { id: 3, name: 'Company', menu: companyMenu },
-      { id: 4, name: 'Pricing', href: '/pricing' },
       { id: 6, name: 'Docs', href: '/docs' },
     ] as NavLink[],
   },

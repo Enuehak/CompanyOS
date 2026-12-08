@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { PRICING_PLANS } from '@/features/billing/pricing-plans';
 import { SETUP_PROMPT } from '@kortix/shared/setup-guide';
 import { CANONICAL_ORIGIN, siteMetadata } from '@kortix/ui/internal/lib/site-metadata';
 
@@ -127,14 +126,6 @@ const MARKETING_RECORDS: PublicContentRecord[] = [
       'One CompanyOS for every team: agents, skills and memory in one place you own, on Kortix Cloud, your VPC or on-prem, with any model.',
     htmlPath: '/enterprise',
     markdownPath: '/markdown/enterprise.md',
-  },
-  {
-    kind: 'marketing',
-    slug: 'pricing',
-    title: 'Pricing',
-    description: 'Current plans and included features.',
-    htmlPath: '/pricing',
-    markdownPath: '/markdown/pricing.md',
   },
   // The product pages. Each one's layout.tsx reads its title/description back
   // through `marketingMetadata(htmlPath)`, so this record is the single place
@@ -673,19 +664,6 @@ function renderMarketingMarkdown(record: PublicContentRecord): string {
     `- [Use cases](${CANONICAL_ORIGIN}/use-cases)`,
     `- [GitHub](https://github.com/kortix-ai/CompanyOS)`,
   ];
-
-  if (record.slug === 'pricing' || record.slug === 'enterprise') {
-    const plans: string[] = [];
-    for (const plan of PRICING_PLANS) {
-      if (record.slug !== 'pricing' && plan.id !== 'enterprise') continue;
-      plans.push(
-        `## ${plan.name}\n\n${plan.price}${plan.unit ? ` ${plan.unit}` : ''}\n\n${plan.note}\n\n${plan.features
-          .map((feature) => `- ${feature}`)
-          .join('\n')}`,
-      );
-    }
-    return `${documentHeader(record)}\n\n${plans.join('\n\n')}`;
-  }
 
   return `${documentHeader(record)}\n\n## Official resources\n\n${links.join('\n')}`;
 }

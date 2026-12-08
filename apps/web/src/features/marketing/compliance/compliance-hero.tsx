@@ -2,7 +2,6 @@
 
 import { useTranslations } from '@/i18n/use-translations';
 
-import Link from '@/components/site-link';
 import { useRequestDemo } from '@/features/contact/request-demo-provider';
 import { MarketingButton } from '@/features/marketing/kit/marketing-button';
 import { HeroBand, PageHero } from '@/features/marketing/kit/page-frame';
@@ -239,9 +238,6 @@ export function ComplianceHero() {
         sub={hero.sub}
         actions={
           <>
-            <MarketingButton variant="secondary" size="md" className="hit-area-y-1" asChild>
-              <Link href="/pricing">{tMarketing('text30d9abfd7c7a')}</Link>
-            </MarketingButton>
             <MarketingButton
               size="md"
               className="hit-area-y-1"

@@ -80,7 +80,6 @@ import {
 } from '@kortix/ui/sheet';
 import { Skeleton } from '@kortix/ui/skeleton';
 import { Textarea } from '@kortix/ui/textarea';
-import { EnterpriseUpsell } from './enterprise-upsell';
 import { RoleCapabilityMatrix } from './role-capability-matrix';
 
 interface RolesTabProps {
@@ -105,7 +104,6 @@ export function RolesTab({ accountId, canManage, rbacEnabled }: RolesTabProps) {
     return (
       <div className="space-y-8">
         <BuiltInRolesList />
-        <EnterpriseUpsell feature="roles" accountId={accountId} />
       </div>
     );
   }

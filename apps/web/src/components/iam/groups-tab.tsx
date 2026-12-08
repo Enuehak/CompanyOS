@@ -23,7 +23,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useMemo, useState } from 'react';
 
-import { EnterpriseUpsell } from '@/components/iam/enterprise-upsell';
 import { GroupAccessPanel } from '@/components/iam/group-access-panel';
 import { SettingsPageHeader, useSettingsPageTitle } from '@kortix/ui/settings-section-header';
 import { Badge } from '@kortix/ui/badge';
@@ -225,8 +224,6 @@ function GroupsList({
         )}
         action={createAction ?? undefined}
       />
-
-      {upsellOnly ? <EnterpriseUpsell feature="groups" accountId={accountId} /> : null}
 
       {/* Search narrows a list. With no groups there is nothing to narrow. */}
       {settled && total > 0 ? (

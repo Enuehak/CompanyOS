@@ -42,11 +42,9 @@ import {
 import { AppearanceTab } from './tabs/appearance-tab';
 import { ComputerTab } from './tabs/computer-tab';
 import { ConnectedAccountsTab } from './tabs/connected-tab';
-import { CreditsTab } from './tabs/credits-tab';
 import { ExperimentalTab } from '@kortix/ui/customize/settings/tabs/experimental-tab';
 import { GeneralTab } from '@kortix/ui/customize/settings/tabs/general-tab';
 import { McpTab } from './tabs/mcp-tab';
-import { PlanTab } from './tabs/plan-tab';
 import { PreferencesTab } from './tabs/preferences-tab';
 import { ProfileTab } from './tabs/profile-tab';
 import { SandboxTab } from '@kortix/ui/customize/settings/tabs/sandbox-tab';
@@ -69,15 +67,6 @@ export const ACCOUNT_SCOPED_SETTINGS_TABS: readonly SettingsTab[] = [
   'connected',
   // The browsers a person connected are theirs, in any project or none.
   'chrome',
-  // Same scope as `plan` below — one wallet per account, read through the same
-  // resolved id — so it renders wherever `plan` does. Listed before it, in the
-  // rail's own order, because `command-palette.test.tsx` asserts this array
-  // equals `PALETTE_ACCOUNT_SCOPED_TABS` element for element.
-  'credits',
-  // The plan is the ACCOUNT's, and the account is resolved the same way the
-  // Tokens pane resolves it (`useSettingsAccountId`), so it renders with or
-  // without a project too.
-  'plan',
   // The MCP URL is one per person and reaches every project they can open.
   // `computer` is NOT here: pairing names the project it starts from.
   'mcp',
@@ -623,8 +612,6 @@ function SettingsTabPane({
     connected: () => <ConnectedAccountsTab accountId={accountId} />,
     chrome: () => <ChromeConnectionsTab />,
     tokens: () => <TokensTab accountId={accountId} />,
-    credits: () => <CreditsTab accountId={accountId} />,
-    plan: () => <PlanTab accountId={accountId} />,
     'personal-keys': () => <TokensTab accountId={accountId} personal />,
     mcp: () => <McpTab />,
     computer: () => (projectId ? <ComputerTab projectId={projectId} /> : null),

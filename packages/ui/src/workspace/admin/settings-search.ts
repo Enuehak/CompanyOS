@@ -347,32 +347,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Audit log
   { id: 'audit-webhooks', section: 'audit', label: 'Audit webhooks', keywords: 'siem export stream events webhook' },
 
-  // Plan
-  { id: 'plan-credits', section: 'plan', label: 'Add credits', keywords: 'top up buy credits balance' },
-  { id: 'plan-portal', section: 'plan', label: 'Billing portal', keywords: 'invoices payment method card receipts' },
-  {
-    id: 'plan-cancel',
-    section: 'plan',
-    label: 'Cancel subscription',
-    keywords: 'downgrade stop subscription',
-  },
-
-  // Usage: `?accountTransactions=` picks the tab on load.
-  {
-    id: 'usage-ledger',
-    section: 'usage',
-    label: 'Credit ledger',
-    keywords: 'transactions credits history ledger',
-    query: { accountTransactions: 'credit-ledger' },
-    find: null,
-  },
-  {
-    id: 'usage-session-costs',
-    section: 'usage',
-    label: 'Session costs',
-    keywords: 'cost per session spend explorer',
-    find: null,
-  },
 ];
 
 /** A section the caller may open: its key, label and where its row links. */

@@ -4,21 +4,16 @@ import { KortixLogo } from '@/components/sidebar/kortix-logo';
 import { StretchFooter } from './stretch-footer';
 import { useGitHubStars } from '@/hooks/use-github-stars';
 import { FaqSection } from '@/features/marketing/faq';
-import { PricingPlanCard } from '@/features/billing/pricing-plan-card';
-import { PRICING_PLANS } from '@/features/billing/pricing-plans';
-import { usePricingPlans } from '@/features/billing/use-pricing-plans';
 import { DitherField } from '@/features/marketing/kit/dither-field';
 import { MarketingButton } from '@/features/marketing/kit/marketing-button';
-import { CreditLadder } from '@/features/marketing/pricing/credit-ladder';
 import { loopPrompt, REFERENCE_REPOS, setupPromptFor } from '@kortix/shared/setup-guide';
 import { cn } from '@kortix/ui';
 import { Github } from '@kortix/ui/internal/icons/github';
-import { DEFAULT_COMPUTE_SPEC, ENTRY_TIER_USD } from '@kortix/ui/internal/billing/compute-pricing';
 import { ArrowRightIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { COMPUTE_HOURLY, FAQ, FREE_COMPUTE_USD, TEAMS } from './factory-content';
+import { FAQ, TEAMS } from './factory-content';
 import { heroRuns } from './hero-runs';
 import { hoopVars, LoopmaxxingWordmark, WORDMARK_VARIANTS, WordmarkVariantContext, type WordmarkVariant } from './hoop';
 import { HOOP_PALETTE } from './hoop-palette';
@@ -135,76 +130,10 @@ function TallCard({ art, title, body, action, light }: { art: ReactNode; title: 
   );
 }
 
-/**
- * Plan lines this page leaves out (founder call 2026-11-18), matched by their
- * English source so a reworded line comes back on its own: top-ups and rate
- * limits are detail for /pricing, and the model controls are on Credits too.
- */
-const HIDDEN_FEATURES = new Set([
-  'Top up any time. Top-ups never expire',
-  'Higher model rate limits',
-  'BYOK, ChatGPT subscription, and managed model controls',
-]);
-
-/**
- * The plans, as kortix.com/pricing shows them: the same plan cards, copy and
- * credits ladder, so the two pages never disagree. Free leads with this page's
- * action, the prompt. The band's last row says what credits pay for.
- */
-function PlansBand({ prompt }: { prompt: string }) {
-  const plans = usePricingPlans().map((plan) => ({
-    ...plan,
-    features: plan.features.filter((_, index) => !HIDDEN_FEATURES.has(PRICING_PLANS.find((source) => source.id === plan.id)?.features[index] ?? '')),
-  }));
-  const [monthlyUsd, setMonthlyUsd] = useState<number>(ENTRY_TIER_USD);
-  return (
-    <div className="border-border mt-16 overflow-hidden rounded-xl border">
-      <div className="divide-border grid grid-cols-1 divide-y lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-        {plans.map((plan) => (
-          <PricingPlanCard
-            key={plan.id}
-            plan={plan}
-            priceSlot={
-              plan.id === 'credits' ? (
-                <CreditLadder value={monthlyUsd} onChange={setMonthlyUsd} />
-              ) : plan.id === 'free' ? (
-                <p className="flex items-baseline gap-2">
-                  <span className="text-2xl tabular-nums">{plan.price}</span>
-                  <span className="text-muted-foreground text-sm">{FREE_COMPUTE_USD} of compute every month</span>
-                </p>
-              ) : undefined
-            }
-            // Free and Credits start the same way, by copying the prompt: one Copy prompt under the band covers both.
-            // Enterprise keeps its demo request (founder calls 2026-11-18).
-            action={
-              plan.id === 'enterprise' ? (
-                <MarketingButton variant="secondary" size="md" className="hit-area-y-1 w-full" asChild>
-                  <a href={`${KORTIX}/enterprise`}>Request demo</a>
-                </MarketingButton>
-              ) : null
-            }
-          />
-        ))}
-      </div>
-      <div className="border-border flex flex-col items-start justify-between gap-4 border-t px-6 py-6 sm:px-8 md:flex-row md:items-center md:gap-10">
-        <p className="text-muted-foreground max-w-3xl text-base text-pretty">
-          <span className="text-foreground">Credits pay only for the cloud computer your agents run on.</span> {COMPUTE_HOURLY} an hour for the
-          default {DEFAULT_COMPUTE_SPEC} machine, billed per second. Nothing while it is stopped.
-        </p>
-        {/* The band's one action. The hero's button owns the C key. */}
-        <span className="w-full shrink-0 md:w-auto [&>button]:w-full">
-          <CopyButton text={prompt} icon="shortcut" bindKey={false} />
-        </span>
-      </div>
-    </div>
-  );
-}
-
 /** The header's links, in page order. Docs follows them and leaves the page. */
 const NAV = [
   { id: 'how', label: 'How it works' },
   { id: 'factories', label: 'Factories' },
-  { id: 'pricing', label: 'Pricing' },
 ] as const;
 
 /** The NAV section in view, under the 64px header: its link reads as current. */
@@ -427,13 +356,6 @@ export function FactoryHome({ loops }: { loops: LoopView[] }) {
             <EngineGrid />
           </section>
 
-          <section id="pricing" className={cn(COLUMN, SECTION, 'scroll-mt-16')}>
-            <SplitHeading
-              title={`Free to add. ${FREE_COMPUTE_USD} of compute included every month.`}
-              lead="Past that you pay only for the cloud computer your agents run on. Models run on your own Claude or Codex subscription or API key."
-            />
-            <PlansBand prompt={prompt} />
-          </section>
 
           <FaqSection
             eyebrow="Frequently asked questions"

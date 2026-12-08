@@ -51,7 +51,6 @@ import { AddGitHubAccountDialog } from '@kortix/ui/access/iam/add-github-account
 import { WorkspaceKeysSection } from '@kortix/ui/customize/settings/tabs/workspace-keys';
 import { AuditTab } from '@/components/iam/audit-tab';
 import { AuditWebhooksCard } from '@/components/iam/audit-webhooks-card';
-import { EnterpriseUpsell } from '@/components/iam/enterprise-upsell';
 import { GroupsTab } from '@/components/iam/groups-tab';
 import { ManagedGitNotice } from '@kortix/ui/access/iam/managed-git-notice';
 import { MemberAccessPanel } from '@/components/iam/member-access-panel';
@@ -80,10 +79,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@kortix/ui/skeleton';
 import { errorToast, infoToast, successToast, warningToast } from '@kortix/ui/toast';
 import { UserAvatar } from '@kortix/ui/user-avatar';
-import { BillingTab } from '@/features/accounts/settings/billing-tab';
 import { BrandingTab } from '@/features/accounts/settings/branding-tab';
-import { TransactionsTab } from '@/features/accounts/settings/transactions-tab';
-import { GlobalUpgradeModal } from '@/features/billing/global-upgrade-modal';
 import { useBrandingScope } from '@kortix/ui/internal/branding/branding-provider';
 import { Close } from '@kortix/ui/icons';
 import { Plus } from '@kortix/ui/internal/icons/plus';
@@ -106,9 +102,7 @@ import { InvitePeopleDialog } from '@kortix/ui/access/access/invite-people-dialo
 import { WorkspaceRoleDialog } from '@kortix/ui/access/access/workspace-role-dialog';
 import { memberWorkspaceRole } from '@kortix/ui/workspace/settings/use-leave-workspace';
 import { useAccountState } from '@kortix/ui/internal/billing/index';
-import { useSignedOutRedirect } from '@/lib/auth/use-signed-out-redirect';
 import { forgetPushedEntry, hubTarget, openAccountPanel } from '@kortix/ui/internal/stores/account-panel-store';
-import { BillingAccountProvider } from '@kortix/ui/internal/stores/billing-account-context';
 import {
   type AccountDetail,
   type AccountInvitation,
@@ -177,7 +171,6 @@ export function AccountHubContent({
 } = {}) {
   const tI18nComplete = useTranslations('hardcodedUi.i18nComplete');
   const tSettings = useTranslations('workspaces.settings');
-  const tCosts = useTranslations('billing.costs');
   // `?accountId=` and the hub's own params, both off the URL the modal writes
   // onto the page it floats over. See `account-hub-location.tsx`.
   const accountId = useAccountPanelId();
@@ -185,7 +178,6 @@ export function AccountHubContent({
   const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useAuth();
 
-  useSignedOutRedirect();
 
   // Granular capabilities sourced from the IAM engine — ONE batched probe,
   // shared with the settings sidebar through the React Query cache (same key,
@@ -311,13 +303,6 @@ export function AccountHubContent({
           ? { title: tSettings('sections.roles'), description: tSettings('rolesDescription') }
           : activeSection === 'tokens'
             ? { title: tSettings('sections.apiKeys'), description: tSettings('apiKeysDescription') }
-          : activeSection === 'transactions'
-            ? { title: localizedAccountPaneMeta(tI18nComplete).transactions?.title ?? '', description: undefined }
-          : activeSection === 'billing'
-            ? {
-                title: localizedAccountPaneMeta(tI18nComplete).billing?.title ?? '',
-                description: tCosts('planDescriptionAll'),
-              }
           : localizedAccountPaneMeta(tI18nComplete)[activeSection];
   // `project` / `group` / `member` carry the open detail entity onto the URL
   // (`?tab=groups&group=<id>`) — omit one (or pass null) to drop the param,
@@ -404,39 +389,6 @@ export function AccountHubContent({
         /* Keyed remount on section switch, no transition: a settings tab is
            switched many times a session, and a rise on every switch read as lag. */
         <div key={activeSection} className="min-w-0">
-          {activeSection === 'billing' && sectionVisible.billing ? (
-            <div className="space-y-6">
-              {/* Scope every billing hook nested below to this account so a
-                  multi-account user doesn't see (or mutate) their primary
-                  account by accident. */}
-              <BillingAccountProvider accountId={account.account_id}>
-                <BillingTab
-                  // Stripe Billing Portal requires an absolute return_url —
-                  // a bare path 500s with "Not a valid URL". Build from origin.
-                  // Stripe requires an ABSOLUTE return_url (a bare path 500s
-                  // with "Not a valid URL"), and it must come back to the hub.
-                  // The current URL already IS that: this pane only renders
-                  // while `?accountId=…&accountTab=billing` is on it. Building
-                  // it from `window.location` rather than from a hard-coded
-                  // path is also what keeps the person on the page they opened
-                  // the hub over.
-                  returnUrl={typeof window !== 'undefined' ? window.location.href : '/workspaces'}
-                  isActive
-                />
-                {/* The plan picker's subscribe button starts checkout, and the
-                    top-up view opens the global upgrade-dialog store; mount its renderer here (the global
-                    one lives only on share pages) so the dialog actually
-                    appears, scoped to THIS account via the provider above. */}
-                <GlobalUpgradeModal />
-              </BillingAccountProvider>
-            </div>
-          ) : null}
-
-          {activeSection === 'transactions' && sectionVisible.transactions ? (
-            <BillingAccountProvider accountId={account.account_id}>
-              <TransactionsTab workspaceId={workspaceId} accountId={account.account_id} />
-            </BillingAccountProvider>
-          ) : null}
 
           {activeSection === 'members' && sectionVisible.members ? (
             selectedAccessMemberId ? (
@@ -557,7 +509,7 @@ export function AccountHubContent({
                   description={localizedAccountPaneMeta(tI18nComplete).audit?.description}
                 />
               ) : (
-                <EnterpriseUpsell feature="audit" accountId={account.account_id} />
+                null
               )}
               {/* Webhooks ship the same events the log above shows, so they
                   live on this tab rather than buried in Settings. Only
@@ -630,7 +582,7 @@ export function AccountHubContent({
                   <ScimCard accountId={account.account_id} canManage={canWriteAccount} />
                 </>
               ) : (
-                <EnterpriseUpsell feature="identity" accountId={account.account_id} />
+                null
               )}
             </div>
           ) : null}
@@ -645,7 +597,7 @@ export function AccountHubContent({
             ) : brandingEnabled ? (
               <BrandingTab accountId={account.account_id} canManage={canWriteAccount} />
             ) : (
-              <EnterpriseUpsell feature="branding" accountId={account.account_id} />
+              null
             )
           ) : null}
 

@@ -31,7 +31,6 @@ export const WORKSPACE_SETTINGS_GROUPS = [
   // shape: datasets hold tasks, a job runs an agent on a dataset's tasks.
   { id: 'evals', sections: ['evals', 'eval-datasets', 'eval-tasks', 'eval-jobs'] },
   { id: 'people', sections: ['members', 'groups', 'roles', 'identity', 'audit'] },
-  { id: 'billing', sections: ['plan', 'usage'] },
   { id: 'advanced', sections: ['feature-flags'] },
   { id: 'danger', sections: ['danger-zone'] },
   // The rail draws Help in its footer, under the groups.
@@ -57,9 +56,6 @@ export const WORKSPACE_SETTINGS_SECTION_ALIASES: Readonly<Record<string, Workspa
   settings: 'general',
   security: 'general',
   tokens: 'api-keys',
-  billing: 'plan',
-  credits: 'plan',
-  transactions: 'usage',
   connected: 'git',
   loops: 'triggers',
   flags: 'feature-flags',
@@ -122,8 +118,6 @@ export const WORKSPACE_SETTINGS_LABELS: Readonly<Record<WorkspaceSettingsSection
   roles: 'Roles',
   identity: 'Identity',
   audit: 'Audit log',
-  plan: 'Plan',
-  usage: 'Usage',
   help: 'Help',
 };
 
@@ -136,7 +130,6 @@ export const WORKSPACE_SETTINGS_GROUP_LABELS: Readonly<Record<WorkspaceSettingsG
   infrastructure: 'Infrastructure',
   evals: 'Evals',
   people: 'People',
-  billing: 'Billing',
   advanced: 'Advanced',
   danger: 'Danger zone',
   support: 'Support',

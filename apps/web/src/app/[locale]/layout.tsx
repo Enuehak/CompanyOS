@@ -1,4 +1,3 @@
-import { PRICING_PLANS } from '@/features/billing/pricing-plans';
 import { BrowserNoiseGuard } from '@/components/browser-noise-guard';
 import { FileDropGuard } from '@/components/file-drop-guard';
 import { DesktopBackButton } from '@kortix/ui/internal/desktop/desktop-back-button';
@@ -10,8 +9,6 @@ import { LazyMotionProvider } from '@/components/lazy-motion-provider';
 import { RootClientHosts, RootQueryHosts } from '@/components/root-client-hosts';
 import { IconProvider } from '@kortix/ui/icon-provider';
 import { TooltipProvider } from '@kortix/ui/tooltip';
-import { MfaStepUpProvider } from '@/features/auth/mfa-step-up';
-import { SsoRequiredProvider } from '@/features/auth/sso-required';
 import { BrandingProvider } from '@kortix/ui/internal/branding/branding-provider';
 import { RequestDemoProvider } from '@/features/contact/request-demo-provider';
 import { AuthProvider } from '@/features/providers/auth-provider';
@@ -215,13 +212,6 @@ const SITE_JSON_LD = {
         'Slack and Microsoft Teams.',
         'Run it on Kortix Cloud, in your VPC, or on your own on-prem network.',
       ],
-      offers: PRICING_PLANS.filter((plan) => plan.price.startsWith('$')).map((plan) => ({
-        '@type': 'Offer',
-        name: plan.name,
-        price: plan.price.replace('$', ''),
-        priceCurrency: 'USD',
-        description: plan.note,
-      })),
     },
     {
       '@type': 'SoftwareSourceCode',
@@ -418,16 +408,7 @@ export default async function RootLayout({
                       without branding. */}
                       <BrandingProvider instanceBranding={instanceBranding}>
                         <RequestDemoProvider>
-                          {/* Account-wide MFA: catches the SDK's kortix:mfa-required
-                          event (coded 403) and walks the user through a TOTP
-                          step-up so the retried action passes the IAM gate. */}
-                          <MfaStepUpProvider>
-                            {/* SSO only: catches kortix:sso-required (coded 403)
-                            and offers to sign out and sign in through the IdP. */}
-                            <SsoRequiredProvider>
-                              <KortixProjectScope>{children}</KortixProjectScope>
-                            </SsoRequiredProvider>
-                          </MfaStepUpProvider>
+                          <KortixProjectScope>{children}</KortixProjectScope>
                         </RequestDemoProvider>
                       </BrandingProvider>
                       {/* Maintenance banner, fallback file preview, act-as

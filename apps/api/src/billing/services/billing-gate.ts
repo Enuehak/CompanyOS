@@ -1,30 +1,25 @@
 import { HTTPException } from 'hono/http-exception';
-import { config } from '../../config';
-import { InsufficientCreditsError } from '../../errors';
-import { getCreditAccount } from '../repositories/credit-accounts';
-import {
-  type BillingSnapshot,
-  type BillingState,
-  billingSnapshotFromAccount,
-  billingStateAllowsRun,
-  hasSubscriptionRecord,
-  resolveBillingState,
-} from './billing-state';
-import { ensureFreeTierAccountReady } from './free-tier';
-import { MINIMUM_CREDIT_FOR_RUN } from './tiers';
-import { debitAndCheckAutoTopup } from './wallet-debits';
+import type { BillingState } from './billing-state';
+
+// Personal (single-user, self-hosted) fork: billing is permanently off.
+// The gates below always allow — every account runs without a subscription,
+// a credit balance, or a 402. The billing switch
+// (KORTIX_BILLING_INTERNAL_ENABLED) defaults to false and the /v1/billing/*
+// routes already 404 when it is off (billing/index.ts); these functions no
+// longer consult it, the credit row, or the wallet at all, so no caller can
+// be blocked by a missing row or a drained wallet.
+//
+// `BillingGateError` stays: llm-gateway/admit.ts and hooks.ts import it, and
+// a future re-enable would throw it again. Nothing throws it now.
 
 type BillingGateReason = 'subscription_required' | 'insufficient_credits' | 'no_account' | 'plan_upgrade_required';
 
 export interface BillingGateOk {
   ok: true;
   // Set on every billing-enabled admission: this call ATOMICALLY reserved
-  // (deducted) this many dollars from the account as an admission hold — see
-  // the comment below. The caller (llm-gateway hooks) reconciles it against
-  // the real cost at settle time (recordGatewayUsage) instead of a flat
-  // post-hoc deduct.
+  // (deducted) this many dollars from the account as an admission hold.
   //
-  // Absent ONLY when billing is disabled for the whole deploy (self-host).
+  // Absent on this fork: no hold is ever taken.
   holdUsd?: number;
 }
 
@@ -35,10 +30,6 @@ export interface BillingGateBlocked {
   message: string;
   // Whether the account has a subscription row at all.
   hasSubscription: boolean;
-  // The UNAMBIGUOUS state (billing-state.ts). `reason` is the legacy 402 error
-  // code and is intentionally lossy — a free wallet at zero and a paid wallet
-  // at zero both emit `insufficient_credits`. Clients branch on `billingState`
-  // and treat `reason` as the wire-compatible code only.
   billingState: BillingState;
 }
 
@@ -48,7 +39,7 @@ export interface BillingGateBlocked {
  * vs `no_account`) inside its JSON `res` body — which a caller can't read
  * without consuming the Response stream, so both the in-process pipeline
  * (`packages/llm-gateway`'s handler.ts `admit()`) and the out-of-process RPC
- * path (`authorizeRequest()` below) used to just hardcode `subscription_required`
+ * path (`authorizeRequest()`) used to just hardcode `subscription_required`
  * for every 402 here. Carrying `.reason` directly on the thrown error lets both
  * read the real cause synchronously, no body parsing required.
  */
@@ -83,167 +74,26 @@ export class BillingGateError extends HTTPException {
   }
 }
 
-async function resolveAdmissionState(accountId: string) {
-  const account = (await ensureFreeTierAccountReady(accountId)) ?? (await getCreditAccount(accountId));
-  const snapshot = billingSnapshotFromAccount(account);
-  const state = resolveBillingState(snapshot);
-  return { snapshot, state };
-}
-
 /**
- * The same account decision as `checkBillingActive`, without its admission
- * hold. This is the gate for EVERY caller that is not the LLM gateway: session
- * create, `/start`, a prompt, an attachment upload, an App wake.
- *
- * Only an LLM gateway settle reconciles a hold (`recordGatewayUsage` in
- * llm-gateway/hooks.ts), so a hold taken anywhere else is never refunded.
- * Session create, `/start`, the prompt route, and App wake all called
- * `checkBillingActive` as a yes/no check and dropped `holdUsd`. Each call cost
- * the account one cent, labelled "LLM gateway admission hold". Measured on one
- * prod account 2026-09-18: 115,810 holds against 9 real LLM charges ($1.69).
+ * The gate for EVERY caller that is not the LLM gateway: session create,
+ * `/start`, a prompt, an attachment upload, an App wake. Always allows on
+ * this fork — no subscription, no credit check, no admission hold.
  */
 export async function checkBillingAdmission(
-  accountId: string,
+  _accountId: string,
 ): Promise<{ ok: true } | BillingGateBlocked> {
-  if (!config.KORTIX_BILLING_INTERNAL_ENABLED) return { ok: true };
-  const { snapshot, state } = await resolveAdmissionState(accountId);
-  return billingStateAllowsRun(state) ? { ok: true } : blockedResult(state, snapshot);
+  return { ok: true };
 }
 
 /**
- * LLM GATEWAY ONLY. This call DEBITS the account (the admission hold below),
- * and the gateway settle is the only code that refunds it. Every other caller
- * uses `checkBillingAdmission`.
+ * LLM GATEWAY ONLY. Used to DEBIT the account (the admission hold); the
+ * gateway settle was the only code that refunded it. Always allows on this
+ * fork and takes no hold.
  */
 export async function checkBillingActive(
-  accountId: string,
+  _accountId: string,
 ): Promise<BillingGateOk | BillingGateBlocked> {
-  // Self-hosted / billing-disabled deploys treat every account as billing-active.
-  // No subscription, no credit balance, no 402 — the entire wallet pipeline is
-  // dormant on this deploy.
-  if (!config.KORTIX_BILLING_INTERNAL_ENABLED) {
-    return { ok: true };
-  }
-
-  const { snapshot, state } = await resolveAdmissionState(accountId);
-  const balance = snapshot.balance;
-
-  if (!billingStateAllowsRun(state)) return blockedResult(state, snapshot);
-
-  // EVERY account now reaches the admission hold below. There used to be a
-  // `subscriptionBypassesWalletFloor(snapshot)` early return here that let a
-  // paying paid-tier account through with no hold and
-  // no floor. See the NO ACCOUNT BYPASSES THE WALLET FLOOR note in
-  // billing-state.ts for what that cost ($588.81 spent against a $150 seat
-  // grant on a $0 wallet, with the ledger silently frozen).
-  //
-  // Consequence to keep in mind when reading the rest of this function: the
-  // hold is now the ONLY admission decision, so a drained paying account 402s
-  // here exactly like a drained free one. `blockedResult` is what keeps them
-  // distinguishable to the user — a paying account resolves `out_of_credits`
-  // ("Top up"), never `no_subscription` ("Subscribe").
-
-  // Wallet path: this used to be a read-only `balance >= floor` check,
-  // fully decoupled from the real per-request deduction that only happens
-  // once the whole (possibly long-running, streaming) request settles —
-  // BILLING-CORRECTNESS finding: N concurrent requests could all read the
-  // same pre-spend balance, all pass, and all get admitted before any of
-  // them deducted anything. Converting the check into an ATOMIC hold closes
-  // that admission race: this call itself deducts MINIMUM_CREDIT_FOR_RUN via
-  // the same row-locked `atomic_use_credits` DB function the real deduction
-  // uses, so concurrent admits genuinely serialize against the true current
-  // balance instead of a stale SELECT. The hold is reconciled to the actual
-  // cost at settle (recordGatewayUsage tops up the remainder or refunds the
-  // unused portion) — see hooks.ts.
-  //
-  // Honest limitation: the hold amount is intentionally the existing (tiny,
-  // 1-cent) admission floor, not a real estimate of the turn's eventual
-  // cost — raising it would change product behavior for low-balance accounts
-  // in a way out of scope here. That means the atomicity guarantee this
-  // closes is "N concurrent requests can't all be admitted against a balance
-  // that can't even cover N × 1 cent", not "an account can never end up
-  // owing more than it had" — an expensive individual turn can still exceed
-  // a thin balance before the top-up deduction at settle (that deduction
-  // itself is still atomic and will never take the balance negative; the
-  // residual exposure is Kortix failing to collect the marginal amount, not
-  // an overdrawn account). See RELIABILITY-BACKLOG item 2 / PR description
-  // for the full reservation system this is a pragmatic slice of.
-  try {
-    await debitAndCheckAutoTopup({
-      accountId,
-      amount: MINIMUM_CREDIT_FOR_RUN,
-      description: 'LLM gateway admission hold',
-      kind: 'llm_debit',
-      key: null,
-    });
-    return { ok: true, holdUsd: MINIMUM_CREDIT_FOR_RUN };
-  } catch (error) {
-    // Only the wallet saying no is a refusal. A SQL or transport fault
-    // (`WalletUnavailableError`, a retryable 503) says nothing about the
-    // balance: telling a funded account it has no credit made its agents report
-    // "Out of credits" (prod 2026-11-12).
-    if (!(error instanceof InsufficientCreditsError)) throw error;
-    // The hold lost the race (or the wallet moved under us). Re-resolve against
-    // an empty wallet so the blocked result carries the same discrimination the
-    // pre-check would have produced.
-    return blockedResult(
-      resolveBillingState({ ...snapshot, balance: 0 }),
-      { ...snapshot, balance },
-    );
-  }
-}
-
-/**
- * Map a blocking `BillingState` onto the legacy 402 shape.
- *
- * `reason` is the WIRE-COMPATIBLE error code and is deliberately lossy: every
- * drained wallet, free or paying, yields `insufficient_credits`. The real
- * discrimination travels in `billingState`.
- */
-function blockedResult(
-  state: BillingState,
-  snapshot: BillingSnapshot,
-): BillingGateBlocked {
-  const hasSubscription = hasSubscriptionRecord(snapshot);
-  const base = {
-    ok: false as const,
-    balance: snapshot.balance,
-    hasSubscription,
-    billingState: state,
-  };
-
-  if (state === 'no_account') {
-    return {
-      ...base,
-      reason: 'no_account',
-      message: 'No credit account found. Complete account setup first.',
-    };
-  }
-
-  if (state === 'payment_failed') {
-    return {
-      ...base,
-      reason: 'insufficient_credits',
-      message:
-        "Your last payment didn't go through and your wallet is empty. Update your payment method or top up to keep running.",
-    };
-  }
-
-  if (state === 'out_of_credits') {
-    return {
-      ...base,
-      reason: 'insufficient_credits',
-      message: 'Out of credits. Top up or raise your plan to keep your agents running.',
-    };
-  }
-
-  // no_subscription: the free grant ran out. The client renders the plan pitch
-  // off `billing_state`, not off this code.
-  return {
-    ...base,
-    reason: 'insufficient_credits',
-    message: 'Out of credits. Pick a plan or top up to continue.',
-  };
+  return { ok: true };
 }
 
 export async function assertBillingActive(accountId: string): Promise<BillingGateOk> {

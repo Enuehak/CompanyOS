@@ -13,7 +13,6 @@ import { registerTokenRoutes } from './core/tokens';
 import { registerWorkspaceKeyRoutes } from './core/workspace-keys';
 import { registerDeviceRoutes } from './core/devices';
 import { registerAccountRoutes } from './core/accounts';
-import { registerMemberRoutes } from './core/members';
 import { registerTopUpRequestRoutes } from './core/top-up-requests';
 import { registerAutomationRoutes } from './core/automations';
 import { registerDataBoundaryRoutes } from './core/data-boundary';
@@ -41,13 +40,11 @@ accountsRouter.route('/', auditRouter);
 //   me/devices GET/DELETE            → registerDeviceRoutes
 //   me, tokens GET/POST/DELETE        → registerTokenRoutes
 //   accounts list/create/get/patch    → registerAccountRoutes
-//   members + invites + leave         → registerMemberRoutes
 registerDeviceRoutes();
 registerTokenRoutes();
 // Workspace settings › API keys: one list, keys that act as you, an agent or a bot.
 registerWorkspaceKeyRoutes();
 registerAccountRoutes();
-registerMemberRoutes();
 // A member out of credits asks the owners: /:accountId/top-up-requests.
 registerTopUpRequestRoutes();
 registerAutomationRoutes();

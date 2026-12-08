@@ -1,43 +1,23 @@
 // Account-level tier + entitlement resolution.
 //
-// Maps an account → the plan it BEHAVES as → that plan's entitlements (managed
-// models, SSO, SCIM, …). This is the DB-backed bridge between the plan catalog
-// (plan-catalog.ts) and the request-time guards in the gateway and the IAM
-// routes / SCIM data plane.
-//
-// Every function here is now a thin projection of ONE answer:
-// `resolveAccountBilling` (billing-cache.ts) → `resolveBillingFromRow`
-// (resolve-billing.ts). The trial overlay, the SSO/SCIM grace and the
-// per-feature overrides are applied there, once, so no two surfaces can derive
-// a different answer from the same row.
-//
-// An account with no credit row resolves to plan 'none' (all entitlements
-// false) — fail-closed, so an unprovisioned account can never reach an
-// enterprise surface.
+// Personal (single-user, self-hosted) fork: billing is permanently off, so
+// every entitlement decision below always allows. `getAccountTier` /
+// `getCachedAccountTier` still resolve the stored plan key from the DB —
+// resolve-candidates consults the key for the BYOK platform-fee decision —
+// but no boolean gate in this module ever denies on it.
 
-import { config } from '../../config';
 import type { TierEntitlements } from '../../types';
 import type { getCreditAccount } from '../repositories/credit-accounts';
 import { invalidateAccountBilling, resolveAccountBilling } from './billing-cache';
-import { resolvePlanRecord } from './plan-catalog';
-import type { ResolvedBilling } from './resolve-billing';
 
-/** The five enterprise feature gates, projected out of a resolved plan. */
-function enterpriseGates(resolved: ResolvedBilling): TierEntitlements {
-  const { sso, scim, rbac, auditAccess, branding } = resolved.entitlements;
-  return { sso, scim, rbac, auditAccess, branding };
-}
-
-/**
- * The entitlement set a self-host Kortix Enterprise license grants. Read from
- * the plan catalog rather than `getTierEntitlements('enterprise')` so this
- * module never imports `tiers.ts` (which boots env validation at module scope).
- * The parity test pins the two to the same values.
- */
-function enterpriseLicenseGates(): TierEntitlements {
-  const { sso, scim, rbac, auditAccess, branding } = resolvePlanRecord('enterprise').entitlements;
-  return { sso, scim, rbac, auditAccess, branding };
-}
+/** Every entitlement, granted: this fork has no tiers to withhold one on. */
+const ALL_ENTITLEMENTS: TierEntitlements = {
+  sso: true,
+  scim: true,
+  rbac: true,
+  auditAccess: true,
+  branding: true,
+};
 
 /**
  * Resolve the plan key backing an account ('none' if no billing row).
@@ -83,13 +63,12 @@ export async function getCachedAccountTier(
  * between surfaces. Shares the billing cache (same TTL, same invalidation).
  */
 export async function accountMayUseManagedModels(
-  accountId: string,
-  now: number = Date.now(),
+  _accountId: string,
+  _now: number = Date.now(),
 ): Promise<boolean> {
   // Billing off (local / self-hosted): the tier system is a no-op and every
-  // account sees the full lineup — same convention as the limit resolvers.
-  if (!config.KORTIX_BILLING_INTERNAL_ENABLED) return true;
-  return (await resolveAccountBilling(accountId, { now })).entitlements.managedModels;
+  // account sees the full lineup. Always allowed on this fork.
+  return true;
 }
 
 /**
@@ -103,37 +82,20 @@ export function invalidateCachedAccountTier(accountId?: string): void {
 }
 
 /**
- * The full enterprise entitlement set for an account.
- *
- * Resolution order (all but the first live inside `resolveBillingFromRow`):
- *   1. `ENTERPRISE_LICENSE_AVAILABLE` — a self-host operator holding a Kortix
- *      Enterprise license unlocks every enterprise entitlement platform-wide,
- *      regardless of billing tier (self-host has no Stripe-backed tier to
- *      assign 'enterprise' to). An ENV fact, not a row fact, so it stays here.
- *   2. the resolved plan — the stored plan or an active trial, plus the SSO/SCIM
- *      grace after an Enterprise trial ends and the per-feature overrides.
- *
- * Reads fresh, not cached: an operator's change must be visible on the next
- * request, and these gates are not on a hot path.
+ * The full enterprise entitlement set for an account. Always all-true on
+ * this fork: there is no plan to withhold one on.
  */
 export async function getAccountEntitlements(
-  accountId: string,
-  prefetchedAccount?: Awaited<ReturnType<typeof getCreditAccount>>,
+  _accountId: string,
+  _prefetchedAccount?: Awaited<ReturnType<typeof getCreditAccount>>,
 ): Promise<TierEntitlements> {
-  if (config.ENTERPRISE_LICENSE_AVAILABLE) return enterpriseLicenseGates();
-  const resolved = await resolveAccountBilling(
-    accountId,
-    // `undefined` means "fetch the row"; `null` means "this account has none".
-    prefetchedAccount !== undefined ? { row: prefetchedAccount } : { fresh: true },
-  );
-  return enterpriseGates(resolved);
+  return { ...ALL_ENTITLEMENTS };
 }
 
-/** Whether an account's plan unlocks a specific enterprise feature. */
+/** Whether an account's plan unlocks a specific enterprise feature. Always true. */
 export async function accountHasEntitlement(
-  accountId: string,
-  key: keyof TierEntitlements,
+  _accountId: string,
+  _key: keyof TierEntitlements,
 ): Promise<boolean> {
-  if (config.ENTERPRISE_LICENSE_AVAILABLE) return true;
-  return (await getAccountEntitlements(accountId))[key] === true;
+  return true;
 }

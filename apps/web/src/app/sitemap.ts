@@ -23,7 +23,6 @@ export const LOCALIZED_ROUTES = [
   '/download',
   '/enterprise',
   '/legal',
-  '/pricing',
   '/security',
   '/self-hosted',
   '/services',
