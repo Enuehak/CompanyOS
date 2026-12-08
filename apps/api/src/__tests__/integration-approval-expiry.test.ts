@@ -38,13 +38,13 @@ let sessionId = '';
 let expiredId = '';
 let liveId = '';
 
-// NOTE: callerAuthType stays 'supabase' — approval-authority only treats
-// 'supabase'/PAT callers as human. Owner ('owner') needs a production fix
-// there first; this helper feeds the lib directly, not through HTTP auth.
+// Single-user fork: the caller is the fixed owner (authType 'owner' —
+// approval-authority treats it as human). This helper feeds the lib
+// directly, not through HTTP auth.
 const asOwner = async (): Promise<ApprovalCaller> => ({
   isManager: true,
   callerUserId: humanUserId,
-  callerAuthType: 'supabase',
+  callerAuthType: 'owner',
   callerCredentialKind: 'jwt',
   callerSessionId: null,
 });

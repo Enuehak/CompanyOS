@@ -200,6 +200,68 @@ describe('mayResolveApproval', () => {
       expect(result).toEqual({ allowed: false, reason: 'non_human_caller' });
     });
   });
+
+  describe('the single owner (authType owner) is a human', () => {
+    // Single-user fork: every bearer that is not a machine credential resolves
+    // to the fixed owner (shared/owner.ts). The owner is a person, so the same
+    // manager-or-launcher rule governs them — and the session-bound refusal
+    // still runs first, so a session-bound owner credential never approves.
+    test('an owner who is a project manager may resolve', () => {
+      expect(
+        mayResolveApproval({
+          isManager: true,
+          targetSessionOrigin: 'backend',
+          targetSessionCreatedBy: WRAPPER,
+          callerUserId: HUMAN,
+          callerAuthType: 'owner',
+          callerCredentialKind: 'jwt',
+          callerSessionId: null,
+        }),
+      ).toEqual({ allowed: true });
+    });
+
+    test('an owner who launched the session may resolve it', () => {
+      expect(
+        mayResolveApproval({
+          isManager: false,
+          targetSessionOrigin: 'user',
+          targetSessionCreatedBy: HUMAN,
+          callerUserId: HUMAN,
+          callerAuthType: 'owner',
+          callerCredentialKind: 'jwt',
+          callerSessionId: null,
+        }),
+      ).toEqual({ allowed: true });
+    });
+
+    test('an owner who is neither manager nor launcher is refused', () => {
+      expect(
+        mayResolveApproval({
+          isManager: false,
+          targetSessionOrigin: 'user',
+          targetSessionCreatedBy: HUMAN,
+          callerUserId: 'someone-else',
+          callerAuthType: 'owner',
+          callerCredentialKind: 'jwt',
+          callerSessionId: null,
+        }),
+      ).toEqual({ allowed: false, reason: 'not_launcher_or_manager' });
+    });
+
+    test('a session-bound owner credential is still refused', () => {
+      expect(
+        mayResolveApproval({
+          isManager: true,
+          targetSessionOrigin: 'backend',
+          targetSessionCreatedBy: WRAPPER,
+          callerUserId: HUMAN,
+          callerAuthType: 'owner',
+          callerCredentialKind: 'jwt',
+          callerSessionId: 's1',
+        }),
+      ).toEqual({ allowed: false, reason: 'session_bound_caller' });
+    });
+  });
 });
 
 // KRTX-1724: a viewer who may not decide is told who does. The class must be

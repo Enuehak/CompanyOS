@@ -36,25 +36,15 @@ import { mintSetupLink } from '../setup-links/token';
 import { db } from '../shared/db';
 import { removeSeeded, seedProject, type SeededProject } from './helpers/integration-fixtures';
 
-// Synthetic Supabase sessions for the two browser humans. This lane has no
-// reachable GoTrue (SUPABASE_URL points at a dead port on purpose), and five
-// repo test files replace the same module — the subjects here are the
-// approval-authority rules, not JWT verification.
-const HUMAN_SESSION = 'approvals-human-session';
-const READER_SESSION = 'approvals-reader-session';
+// Single-user fork: every plain bearer resolves to the fixed owner
+// (shared/owner.ts), so the five distinct human identities here
+// (human/reader/launcher/prompter/manager) act through a real PAT minted for
+// their own user id each — a PAT carries a real user, so the
+// approval-authority rules still see five different callers. The subjects
+// here are those rules, not JWT verification (deleted with Supabase auth).
 // KRTX-1724: the shared-session cast. A member launches the session and shares
 // it with the project, a second member prompts the turn that raises the call,
 // and a project manager oversees it.
-const LAUNCHER_SESSION = 'approvals-launcher-session';
-const PROMPTER_SESSION = 'approvals-prompter-session';
-const MANAGER_SESSION = 'approvals-manager-session';
-// NOTE (unfixable in test-only scope): this suite's five distinct human
-// identities (human/reader/launcher/prompter/manager) were separate Supabase
-// JWT sessions answered by the deleted jwt-verify mock. The single-user fork
-// has one owner, so every bearer below resolves to the same owner principal
-// and the multi-user assertions cannot pass as written. Needs a PAT-per-user
-// rewrite or a deletion decision by the orchestrator. Mock removed so the
-// file at least imports.
 
 const { app } = await import('../index');
 
@@ -66,10 +56,16 @@ const CHAIN_PROJECT = crypto.randomUUID();
 let ctx: { projectId: string; accountId: string; userId: string } | null = null;
 let seeded: SeededProject | null = null;
 let secret = '';
-let humanToken = HUMAN_SESSION;
+let humanToken = '';
 let humanUserId = '';
-let readOnlyToken = READER_SESSION;
+let readOnlyToken = '';
 let readOnlyUserId = '';
+// One PAT secret per human identity, minted in beforeAll.
+let humanPat = '';
+let readerPat = '';
+let launcherPat = '';
+let prompterPat = '';
+let managerPat = '';
 let priorTier = 'free';
 const SHARED_SESSION = crypto.randomUUID();
 // The same launcher, but the session came from an API token (the CLI, a
@@ -78,16 +74,17 @@ const BACKEND_SESSION = crypto.randomUUID();
 const launcherUserId = crypto.randomUUID();
 const prompterUserId = crypto.randomUUID();
 const managerUserId = crypto.randomUUID();
-const sharedCast: Record<string, string> = {
-  [LAUNCHER_SESSION]: launcherUserId,
-  [PROMPTER_SESSION]: prompterUserId,
-  [MANAGER_SESSION]: managerUserId,
-};
 const SHARED_CAST_ROLES: Array<[string, 'member' | 'manager']> = [
   [launcherUserId, 'member'],
   [prompterUserId, 'member'],
   [managerUserId, 'manager'],
 ];
+
+async function mintUserPat(accountId: string, userId: string, name: string): Promise<string> {
+  const t = await createAccountToken({ accountId, userId, name });
+  minted.push(t.tokenId);
+  return t.secretKey;
+}
 
 beforeAll(async () => {
   await db.execute(
@@ -162,6 +159,15 @@ beforeAll(async () => {
       projectRole,
     });
   }
+  // One PAT per human identity: a PAT carries its minter's real user id, so
+  // each bearer below resolves to a different caller through ownerAuth.
+  humanPat = await mintUserPat(ctx.accountId, humanUserId, 'approvals-test-human');
+  readerPat = await mintUserPat(ctx.accountId, readOnlyUserId, 'approvals-test-reader');
+  launcherPat = await mintUserPat(ctx.accountId, launcherUserId, 'approvals-test-launcher');
+  prompterPat = await mintUserPat(ctx.accountId, prompterUserId, 'approvals-test-prompter');
+  managerPat = await mintUserPat(ctx.accountId, managerUserId, 'approvals-test-manager');
+  humanToken = humanPat;
+  readOnlyToken = readerPat;
   // Launched by a plain member and shared with the whole project.
   await db.insert(projectSessions).values({
     sessionId: SHARED_SESSION,
@@ -925,18 +931,19 @@ describe('can_resolve is the resolve route verdict, per caller (KRTX-1724)', () 
     return { auditRow, snapshotRow, reviewItem, link, resolve };
   }
 
-  const cases: Array<[string, string, boolean]> = [
-    ['the account owner (a manager)', HUMAN_SESSION, true],
-    ['a project manager', MANAGER_SESSION, true],
-    ['the member who launched the session', LAUNCHER_SESSION, true],
-    ['the member who prompted the turn, not the launcher', PROMPTER_SESSION, false],
-    ['a member who only views the session', READER_SESSION, false],
+  // The case tokens are thunks: the PAT secrets exist only after beforeAll.
+  const cases: Array<[string, () => string, boolean]> = [
+    ['the account owner (a manager)', () => humanPat, true],
+    ['a project manager', () => managerPat, true],
+    ['the member who launched the session', () => launcherPat, true],
+    ['the member who prompted the turn, not the launcher', () => prompterPat, false],
+    ['a member who only views the session', () => readerPat, false],
   ];
 
   for (const [who, token, resolves] of cases) {
     test(`${who}: can_resolve ${resolves} on every read, and the POST agrees`, async () => {
       if (!ctx) return;
-      const { auditRow, snapshotRow, reviewItem, link, resolve } = await readsAndResolve(token);
+      const { auditRow, snapshotRow, reviewItem, link, resolve } = await readsAndResolve(token());
       expect(auditRow?.can_resolve).toBe(resolves);
       expect(snapshotRow?.can_resolve).toBe(resolves);
       expect(reviewItem?.can_resolve).toBe(resolves);
@@ -954,17 +961,17 @@ describe('can_resolve is the resolve route verdict, per caller (KRTX-1724)', () 
   // `created_by` of a session started with an API token names the wrapper, so
   // the launcher half of the rule never applies there. Every read must say so,
   // or the launcher gets Approve / Deny that the POST answers with 403.
-  const backendCases: Array<[string, string, boolean]> = [
-    ['a project manager', MANAGER_SESSION, true],
-    ['the account owner (a manager)', HUMAN_SESSION, true],
-    ['the member whose API token started it', LAUNCHER_SESSION, false],
+  const backendCases: Array<[string, () => string, boolean]> = [
+    ['a project manager', () => managerPat, true],
+    ['the account owner (a manager)', () => humanPat, true],
+    ['the member whose API token started it', () => launcherPat, false],
   ];
 
   for (const [who, token, resolves] of backendCases) {
     test(`origin backend, ${who}: can_resolve ${resolves}, managers decide`, async () => {
       if (!ctx) return;
       const { auditRow, snapshotRow, reviewItem, link, resolve } = await readsAndResolve(
-        token,
+        token(),
         BACKEND_SESSION,
       );
       expect(auditRow).toMatchObject({ can_resolve: resolves, resolvers: 'managers' });
@@ -1019,7 +1026,7 @@ describe('can_resolve is the resolve route verdict, per caller (KRTX-1724)', () 
   test('a decided call carries can_resolve false, even for a manager', async () => {
     if (!ctx) return;
     const execId = await sharedPending();
-    const owner = asCaller(HUMAN_SESSION);
+    const owner = asCaller(humanPat);
     expect((await owner.approve(execId)).status).toBe(200);
     const audit = await owner.get(
       `/v1/projects/${ctx.projectId}/sessions/${SHARED_SESSION}/audit?include_events=false`,

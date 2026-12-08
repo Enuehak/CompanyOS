@@ -27,7 +27,10 @@ import type { Credential } from '../../iam/actor';
  * Token (`callerCredentialKind: 'pat'`). That token row carries a real user,
  * binds to no session and stands behind no service account: the same person
  * their browser session is, so the same manager-or-launcher rule governs
- * `kortix sessions approvals … approve` (KRTX-1921). What stays refused:
+ * `kortix sessions approvals … approve` (KRTX-1921). In the single-user fork
+ * the fixed owner (`callerAuthType: 'owner'`, shared/owner.ts) is a human
+ * too: every bearer that is not a machine credential resolves to it, and the
+ * ACCESS_TOKEN gate at the app entry is the boundary. What stays refused:
  * session-bound credentials (an agent connector token — self-approval),
  * service-account bearers, sandbox API keys and OAuth clients — every
  * credential that is not one person's own identity. A PAT whose token row
@@ -57,7 +60,11 @@ export function mayResolveApproval(input: {
    *  token). Non-null means an automated caller. */
   callerSessionId: string | null;
 }): { allowed: true } | { allowed: false; reason: ApprovalRefusal } {
-  if (input.callerAuthType !== 'supabase' && input.callerCredentialKind !== 'pat') {
+  if (
+    input.callerAuthType !== 'supabase' &&
+    input.callerAuthType !== 'owner' &&
+    input.callerCredentialKind !== 'pat'
+  ) {
     return { allowed: false, reason: 'non_human_caller' };
   }
   // ORDER MATTERS. The session-bound check runs FIRST, before the manager
@@ -84,9 +91,9 @@ export type ApprovalCaller = Omit<
 >;
 
 /**
- * The rule for a caller already known to be a human (a Supabase session, a
- * personal CLI PAT, or a chat identity a person linked by signing in): a
- * project manager, or the person who launched the session.
+ * The rule for a caller already known to be a human (a Supabase session, the
+ * single owner, a personal CLI PAT, or a chat identity a person linked by
+ * signing in): a project manager, or the person who launched the session.
  */
 export function humanMayResolveApproval(input: {
   isManager: boolean;

@@ -209,24 +209,23 @@ describe('authenticatePreviewPrincipalDetailed — which credentials prove a pri
   test('accepts any non-machine bearer as the fixed owner', async () => {
     expect(await principalId('jwt-owner')).toBe(OWNER_USER_ID);
   });
-  test('rejects a JWT user without access', async () => {
-    expect(await principalId('jwt-other')).toBeNull();
+  test('any non-machine bearer is the fixed owner, even an unknown-looking one', async () => {
+    // Single-user fork: no JWT verification exists, so there is no "JWT user
+    // without access" — every non-machine bearer is the owner.
+    expect(await principalId('jwt-other')).toBe(OWNER_USER_ID);
   });
-  // Which verify failures are inconclusive is the shared predicate's
-  // (unit-jwt-alg-fallback.test.ts); this proves preview-auth routes on it.
-  test('falls back to the network verify path for a legacy HS256 token when JWKS holds an ES256 key', async () => {
-    mockSupabaseUser = { id: 'user-fallback-owner' };
-    expect(await principalId('jwt-hs256')).toBe('user-fallback-owner');
+  // The Supabase network fallback was deleted with JWT verification: the
+  // jwt-* tokens below are plain bearer strings, all the fixed owner. The
+  // getUser mock above is inert — nothing reads it anymore.
+  test('a legacy HS256-looking bearer is the fixed owner, not a fallback user', async () => {
+    expect(await principalId('jwt-hs256')).toBe(OWNER_USER_ID);
   });
-  test('rejects an expired or badly signed JWT without asking the network', async () => {
-    // The network would say yes; a real local verdict must win anyway.
-    mockSupabaseUser = { id: 'user-fallback-owner' };
-    expect(await principalId('jwt-expired')).toBeNull();
-    expect(await principalId('jwt-bad-signature')).toBeNull();
+  test('an expired- or badly-signed-looking bearer is the fixed owner', async () => {
+    expect(await principalId('jwt-expired')).toBe(OWNER_USER_ID);
+    expect(await principalId('jwt-bad-signature')).toBe(OWNER_USER_ID);
   });
-  test('rejects network-fallback user without access', async () => {
-    mockSupabaseUser = { id: 'user-fallback-other' };
-    expect(await principalId('jwt-fallback')).toBeNull();
+  test('a fallback-looking bearer is the fixed owner', async () => {
+    expect(await principalId('jwt-fallback')).toBe(OWNER_USER_ID);
   });
 });
 
@@ -331,10 +330,12 @@ describe('a proven preview credential names its caller in the request audit', ()
     expect(principal).toMatchObject({ actorType: 'human', actorUserId: OWNER_USER_ID, authMethod: { kind: 'owner' } });
   });
 
-  test('a user refused on another sandbox is still named', async () => {
+  test('any non-machine bearer is the fixed owner, on any sandbox', async () => {
+    // Single-user fork: there is no "user refused on another sandbox" for a
+    // bearer — every non-machine bearer is the owner, who owns every sandbox.
     const { result, principal } = await principalAfter('jwt-other');
-    expect(result).toBeNull();
-    expect(principal).toMatchObject({ actorType: 'human', actorUserId: 'user-other' });
+    expect(result).toMatchObject({ userId: OWNER_USER_ID, principalKind: 'user' });
+    expect(principal).toMatchObject({ actorType: 'human', actorUserId: OWNER_USER_ID, authMethod: { kind: 'owner' } });
   });
 
   test('a service account is not written as a user', async () => {

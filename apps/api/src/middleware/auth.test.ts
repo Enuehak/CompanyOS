@@ -118,11 +118,6 @@ mock.module('../repositories/api-keys', () => ({
 /** The account that owns every sandbox in the preview-ownership describe below,
  * or null for "no such sandbox". Unused (and inert) by every other test. */
 let mockSandboxAccountId: string | null = 'acct-owner';
-/** Dead since the Supabase network fallback was deleted: nothing reads it
- * anymore. Kept declared so the one unfixable fallback test below still runs
- * (and fails on its 403 assertion) instead of throwing a ReferenceError. */
-// eslint-disable-next-line prefer-const
-let mockSupabaseUser: { id: string; email?: string } | null = null;
 /** Signed-in people who belong to that owning account. */
 const OWNING_USERS = new Set(['user-owner', 'user-fallback-owner']);
 
@@ -709,11 +704,13 @@ describe('preview auth ownership', () => {
     expect(res.status).toBe(200);
   });
 
-  test('rejects jwt user without ownership', async () => {
+  test('any non-machine bearer is the fixed owner, whatever the string', async () => {
+    // Single-user fork: no JWT verification exists, so a bearer that looks
+    // like another user's JWT is still the owner — there is no other user.
     const res = await appWithProbe().request(`/v1/p/${OWNED_SANDBOX}/8000/session/status`, {
       headers: { Authorization: 'Bearer jwt-other' },
     });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test('allows a former JWT bearer as the fixed owner (no network fallback)', async () => {
@@ -723,12 +720,13 @@ describe('preview auth ownership', () => {
     expect(res.status).toBe(200);
   });
 
-  test('rejects jwt via Supabase fallback without ownership', async () => {
-    mockSupabaseUser = { id: 'user-fallback-other', email: 'other@kortix.dev' };
+  test('a former JWT bearer is the fixed owner (no network fallback)', async () => {
+    // Single-user fork: the Supabase network fallback was deleted with JWT
+    // verification — this bearer is the owner, not a fallback user.
     const res = await appWithProbe().request(`/v1/p/${OWNED_SANDBOX}/8000/session/status`, {
       headers: { Authorization: 'Bearer jwt-fallback-other' },
     });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test('does not treat /v1/p/share as a sandbox ownership route', async () => {

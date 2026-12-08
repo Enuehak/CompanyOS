@@ -21,20 +21,21 @@ import {
 } from '@kortix/db';
 import { eq, sql } from 'drizzle-orm';
 import { insertReviewItem } from '../projects/review-items';
+import { createAccountToken } from '../repositories/account-tokens';
 import { db } from '../shared/db';
 import { deleteFromView, insertIntoView } from './helpers/compat-views';
 import { removeSeeded, seedProject, type SeededProject } from './helpers/integration-fixtures';
 
 const OWNER_SESSION = 'review-bulk-owner-session';
-const MEMBER_SESSION = 'review-bulk-member-session';
 const ownerUserId = crypto.randomUUID();
 const memberUserId = crypto.randomUUID();
-// NOTE (unfixable in test-only scope): the owner-vs-member distinction
-// below was two Supabase JWT sessions answered by the deleted jwt-verify
-// mock. The single-user fork has one owner, so both bearers resolve to the
-// same owner principal and the 'forbidden' member assertions cannot pass as
-// written. Needs a PAT-per-user rewrite or a deletion decision by the
-// orchestrator. Mock removed so the file at least imports.
+// Single-user fork: every bearer is the fixed owner (shared/owner.ts), so the
+// owner/member distinction cannot ride on two bearer strings. The member
+// below acts through a real PAT minted for their own user id instead — a PAT
+// carries a real user, so the resolve rule still sees a member who is neither
+// manager nor launcher. The owner keeps the plain bearer (the fixed owner).
+let memberPat = '';
+const minted: string[] = [];
 
 const { app } = await import('../index');
 
@@ -97,6 +98,13 @@ beforeAll(async () => {
     branchName: 'review-bulk',
     createdBy: ownerUserId,
   });
+  const memberToken = await createAccountToken({
+    accountId: seeded.account_id,
+    userId: memberUserId,
+    name: 'review-bulk-member',
+  });
+  minted.push(memberToken.tokenId);
+  memberPat = memberToken.secretKey;
 }, 30_000);
 
 afterAll(async () => {
@@ -108,6 +116,8 @@ afterAll(async () => {
     await tx.delete(auditEvents).where(eq(auditEvents.projectId, seeded.project_id));
   });
   await db.delete(projectSessions).where(eq(projectSessions.sessionId, sessionId));
+  for (const id of minted)
+    await db.execute(sql`delete from kortix.account_tokens where token_id = ${id}`);
   for (const userId of [ownerUserId, memberUserId]) {
     await deleteFromView(
       db,
@@ -185,7 +195,7 @@ describe('POST /review/bulk across sources', () => {
 
   test('a member who is neither manager nor launcher gets forbidden per call', async () => {
     const call = await seedCall();
-    const res = await bulk(MEMBER_SESSION, { ids: [`call:${call}`], verdict: 'approve' });
+    const res = await bulk(memberPat, { ids: [`call:${call}`], verdict: 'approve' });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
       results: [{ id: `call:${call}`, ok: false, code: 'forbidden' }],
