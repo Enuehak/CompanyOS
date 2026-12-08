@@ -9,7 +9,7 @@ on:
 
 jobs:
   auth-removal-tests:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # test.sh runs `bun test`; windows-latest ships no Bun (workflow 06,
+      # test.sh runs `bun test`; ubuntu-latest ships no Bun (workflow 06,
       # the passing bun-test slice, installs it the same way).
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:

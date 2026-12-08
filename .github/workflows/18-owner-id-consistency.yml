@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   owner-id-consistency:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

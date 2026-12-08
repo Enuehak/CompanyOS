@@ -29,7 +29,7 @@ concurrency:
 jobs:
   migration-lint:
     name: Migration lint and ordering
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -51,32 +51,9 @@ jobs:
         run: pnpm migrate:lint
       # squawk-lint.ts supports darwin/linux only and throws on win32 unless
       # $SQUAWK_BIN is set (see packages/db/scripts/squawk-lint.ts). This job
-      # runs on windows-latest, so install the pinned Windows binary from the
-      # same v2.59.0 release and point the script at it. PowerShell (the
-      # default shell on windows-latest) is used: the repo's Windows jobs
-      # verify hashes with Get-FileHash (see capture-build.yml; no sha256sum
-      # in PowerShell), native $env:RUNNER_TEMP paths avoid Git Bash path
-      # handling, and Invoke-WebRequest retries a flaky release download.
-      # The sha256 below was measured from the release asset
-      # (squawk-windows-x64.exe, 12468224 bytes); bump version + hash
-      # together, as the script does for its own pinned platforms.
-      - name: Install squawk (Windows binary, pinned v2.59.0)
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $dir = Join-Path $env:RUNNER_TEMP 'squawk'
-          $exe = Join-Path $dir 'squawk.exe'
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          $url = 'https://github.com/sbdchd/squawk/releases/download/v2.59.0/squawk-windows-x64.exe'
-          $expected = '6ccbf58e9a8851879001dcab18b5a9631bd47376e7e577091ec2b58cf5e29b29'
-          Write-Host "Downloading squawk v2.59.0 from $url"
-          Invoke-WebRequest -Uri $url -OutFile $exe -MaximumRetryCount 3 -RetryIntervalSec 5
-          Write-Host "Downloaded $( (Get-Item $exe).Length ) bytes, verifying sha256"
-          $actual = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-          if ($actual -ne $expected) {
-            throw "squawk checksum mismatch: expected $expected, got $actual"
-          }
-          Write-Host "squawk sha256 verified: $actual"
-          "SQUAWK_BIN=$exe" | Add-Content $env:GITHUB_ENV
+      # runs on ubuntu-latest, so no install step is needed: the script
+      # downloads and checksum-verifies the pinned Linux binary itself
+      # (v2.59.0, squawk-linux-x64, sha256 pinned in the script).
       - name: Lint migrations with squawk
         run: pnpm migrate:lint:squawk
       - name: Assert migration timestamp order

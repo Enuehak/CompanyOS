@@ -22,7 +22,7 @@ concurrency:
 jobs:
   billing-gate-tests:
     name: Billing gate unit test
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -33,7 +33,7 @@ jobs:
         with:
           version: 8.11.0 # package.json packageManager
           run_install: false
-      # windows-latest ships no Bun; the test step runs `bun test`, so install
+      # ubuntu-latest ships no Bun; the test step runs `bun test`, so install
       # it first. Same step as workflow 06, which passes on this runner.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:

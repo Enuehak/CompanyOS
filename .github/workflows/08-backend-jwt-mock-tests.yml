@@ -3,7 +3,7 @@
 # Runs the 14 backend test files 1단계 워커 27 fixed for owner auth
 # (commit 35f3df0b). One job, not two: the free GitHub account allows
 # 20 concurrent jobs and this slice set has 20 workflows, so every
-# workflow gets exactly one job (one Windows VPS each). The 6
+# workflow gets exactly one job (one Linux runner each). The 6
 # integration-* files run after the 8 hermetic unit files in the same
 # job: they need a real database (db-suites lane, local Supabase).
 # NOTE: src/middleware/auth-sso-sync.test.ts was deleted in phase 2
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   jwt-mock-tests:
     name: jwt-mock tests (unit + integration)
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       # Pin Supabase image pulls to ghcr.io (see .github/workflows/tests.yml):

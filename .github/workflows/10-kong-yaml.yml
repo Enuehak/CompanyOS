@@ -5,8 +5,8 @@
 #   2. Extracts the inline Lua blocks from every pre-function / post-function
 #      plugin `access:` list (the ACCESS_TOKEN gate and the auth-header
 #      cleanup) and syntax-checks each with `luac -p`.
-# The Lua step is conditional: windows-latest has no luac by default, so when
-# it is absent the step warns and skips instead of failing the job.
+# The Lua step needs luac: ubuntu-latest has none by default, so install
+# lua5.4 via apt and link luac5.4 as luac before the syntax check.
 name: 10 Kong YAML validation
 
 on:
@@ -26,13 +26,21 @@ concurrency:
 jobs:
   kong-yaml:
     name: Kong YAML and Lua validation
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       KONG_YML: apps/cli/src/self-host/assets/supabase/volumes/api/kong.yml
       KONG_LUA_DIR: /tmp/kong-lua
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install luac (Lua syntax checker)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4
+          sudo ln -sf /usr/bin/luac5.4 /usr/local/bin/luac
+          luac -v
       - name: Parse Kong YAML and extract inline Lua
         shell: bash
         run: |
